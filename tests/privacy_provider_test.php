@@ -1,0 +1,82 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+declare(strict_types=1);
+
+namespace local_aibridge;
+
+use core_privacy\local\request\approved_contextlist;
+use core_privacy\local\request\approved_userlist;
+use core_privacy\local\request\userlist;
+use core_privacy\local\request\writer;
+use local_aibridge\privacy\provider;
+
+/**
+ * Privacy provider.
+ *
+ * @package    local_aibridge
+ * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @author     Fliega
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \local_aibridge\privacy\provider
+ */
+final class privacy_provider_test extends \core_privacy\tests\provider_testcase {
+
+    /**
+     * Two learners with cubes and an alert in one course.
+     *
+     * @return array
+     */
+    private function setup_data(): array {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $a = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $b = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        /** @var \local_aibridge_generator $gen */
+        $gen = $this->getDataGenerator()->get_plugin_generator('local_aibridge');
+        foreach ([$a, $b] as $user) {
+            $gen->create_metric(['courseid' => $course->id, 'userid' => $user->id, 'events' => 4]);
+        }
+        $gen->create_alert(['courseid' => $course->id, 'userid' => $a->id]);
+        return [$course, $a, $b, \context_course::instance($course->id)];
+    }
+
+    /**
+     * Contexts, users, export and deletion.
+     */
+    public function test_provider(): void {
+        global $DB;
+        [$course, $a, $b, $context] = $this->setup_data();
+        $this->assertContains((int)$context->id, array_map('intval', provider::get_contexts_for_userid((int)$a->id)->get_contextids()));
+
+        $userlist = new userlist($context, 'local_aibridge');
+        provider::get_users_in_context($userlist);
+        $this->assertEqualsCanonicalizing([(int)$a->id, (int)$b->id], array_map('intval', $userlist->get_userids()));
+
+        provider::export_user_data(new approved_contextlist($a, 'local_aibridge', [$context->id]));
+        $data = writer::with_context($context)->get_data([get_string('pluginname', 'local_aibridge')]);
+        $this->assertCount(1, $data->activity);
+        $this->assertCount(1, $data->alerts);
+
+        provider::delete_data_for_users(new approved_userlist($context, 'local_aibridge', [$a->id]));
+        $this->assertSame(0, $DB->count_records('local_aibridge_metrics', ['userid' => $a->id]));
+        $this->assertSame(0, $DB->count_records('local_aibridge_alerts', ['userid' => $a->id]));
+        $this->assertSame(1, $DB->count_records('local_aibridge_metrics', ['userid' => $b->id]));
+
+        provider::delete_data_for_all_users_in_context($context);
+        $this->assertSame(0, $DB->count_records('local_aibridge_metrics', ['courseid' => $course->id]));
+    }
+}

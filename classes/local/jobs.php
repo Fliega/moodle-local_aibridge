@@ -1,0 +1,250 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+declare(strict_types=1);
+
+namespace local_aibridge\local;
+
+use local_aibridge\client\router;
+use local_aibridge\parser\distractor_parser;
+use local_aibridge\parser\gift_parser;
+use local_aibridge\parser\moodle_xml_parser;
+use local_aibridge\parser\rubric_parser;
+
+/**
+ * Background AI jobs.
+ *
+ * A model call can take a minute on a small CPU server, far longer than a web request should wait. Requests
+ * are stored as jobs and run by an ad hoc task; the page polls {@see \local_aibridge\external\get_job}.
+ *
+ * @package    local_aibridge
+ * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @author     Fliega
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+final class jobs {
+
+    /** @var string[] Purposes a job can have. */
+    public const PURPOSES = ['quiz_xml', 'gift', 'rubric', 'distractors', 'nudge', 'summary'];
+
+    /** @var int Jobs a user may have waiting at once. */
+    public const MAX_QUEUED = 5;
+
+    /**
+     * Queues a job.
+     *
+     * @param string $purpose
+     * @param array $params Validated parameters of the purpose.
+     * @param int $contextid
+     * @return int Job id.
+     * @throws \moodle_exception
+     */
+    public static function queue(string $purpose, array $params, int $contextid): int {
+        global $DB, $USER;
+        if (!in_array($purpose, self::PURPOSES, true)) {
+            throw new \invalid_parameter_exception('purpose');
+        }
+        $waiting = $DB->count_records_select('local_aibridge_jobs', "userid = ? AND status IN ('queued', 'running')",
+            [$USER->id]);
+        if ($waiting >= self::MAX_QUEUED) {
+            throw new \moodle_exception('errortoomanyjobs', 'local_aibridge', '', self::MAX_QUEUED);
+        }
+        $now = time();
+        $id = (int)$DB->insert_record('local_aibridge_jobs', (object)[
+            'userid' => $USER->id, 'contextid' => $contextid, 'purpose' => $purpose,
+            'request' => json_encode($params, JSON_UNESCAPED_UNICODE), 'result' => null, 'status' => 'queued',
+            'error' => null, 'auditid' => 0, 'timecreated' => $now, 'timemodified' => $now,
+        ]);
+        $task = new \local_aibridge\task\async_ai_job();
+        $task->set_custom_data(['jobid' => $id]);
+        // Run as the requesting user, so capability checks and the audit see the right person.
+        $task->set_userid((int)$USER->id);
+        \core\task\manager::queue_adhoc_task($task);
+        return $id;
+    }
+
+    /**
+     * Runs a job. Called by the ad hoc task, or directly in tests.
+     *
+     * @param int $jobid
+     * @return void
+     */
+    public static function run(int $jobid): void {
+        global $DB;
+        $job = $DB->get_record('local_aibridge_jobs', ['id' => $jobid]);
+        if (!$job || $job->status !== 'queued') {
+            return;
+        }
+        $DB->update_record('local_aibridge_jobs', (object)['id' => $job->id, 'status' => 'running', 'timemodified' => time()]);
+        try {
+            $context = \context::instance_by_id((int)$job->contextid);
+            $params = json_decode((string)$job->request, true) ?: [];
+            [$result, $auditid] = actor::run_as((int)$job->userid,
+                fn() => self::execute((string)$job->purpose, $params, $context));
+            $DB->update_record('local_aibridge_jobs', (object)['id' => $job->id, 'status' => 'done', 'auditid' => $auditid,
+                'result' => json_encode($result, JSON_UNESCAPED_UNICODE), 'timemodified' => time()]);
+        } catch (\Exception $e) {
+            $DB->update_record('local_aibridge_jobs', (object)['id' => $job->id, 'status' => 'failed',
+                'error' => \core_text::substr(\local_aibridge\client\http::sanitise($e->getMessage()), 0, 255),
+                'timemodified' => time()]);
+            mtrace('local_aibridge job ' . $job->id . ' failed: ' . \local_aibridge\client\http::sanitise($e->getMessage()));
+        }
+    }
+
+    /**
+     * Builds the prompt, calls the model and parses the answer.
+     *
+     * @param string $purpose
+     * @param array $params
+     * @param \context $context
+     * @return array{0: array, 1: int} Result and audit id.
+     */
+    private static function execute(string $purpose, array $params, \context $context): array {
+        $source = self::source($params, $context);
+        $topic = clean_param((string)($params['topic'] ?? ''), PARAM_TEXT);
+        $count = max(1, min(20, (int)($params['count'] ?? 5)));
+        $course = $context->get_course_context(false);
+        $options = ['scrubcontext' => $course ?: null];
+        switch ($purpose) {
+            case 'quiz_xml':
+            case 'gift':
+                $request = $purpose === 'gift' ? prompts::gift($source, $count, $topic, $context->id)
+                    : prompts::quiz_xml($source, $count, $topic, $context->id);
+                $call = router::run($request, $options);
+                $parsed = $purpose === 'gift' ? gift_parser::parse($call['text']) : moodle_xml_parser::parse($call['text']);
+                $parsed['xml'] = moodle_xml_parser::write($parsed['questions'], $topic);
+                $parsed['gift'] = gift_parser::write($parsed['questions']);
+                break;
+            case 'rubric':
+                $call = router::run(prompts::rubric($source, $topic, $context->id), $options);
+                $parsed = rubric_parser::parse($call['text']);
+                $parsed['maxscore'] = rubric_parser::max_score($parsed['criteria']);
+                break;
+            case 'distractors':
+                [$question, $correct, $weak, $keep] = self::question_options($params, $context);
+                $call = router::run(prompts::distractors($question, $correct, $weak, $context->id), $options);
+                $parsed = distractor_parser::parse($call['text'], $correct, $keep);
+                break;
+            case 'nudge':
+                $call = self::nudge($params, $context, $options);
+                $parsed = ['message' => trim($call['text'])];
+                break;
+            default:
+                $call = router::run(prompts::summary($source, $context->id), $options);
+                $parsed = ['summary' => trim($call['text'])];
+        }
+        $parsed['provider'] = $call['provider'];
+        $parsed['cached'] = $call['cached'];
+        $parsed['redactions'] = $call['redactions'];
+        $parsed['auditid'] = $call['auditid'];
+        $parsed['draft'] = $call['text'];
+        return [$parsed, (int)$call['auditid']];
+    }
+
+    /**
+     * Source text: pasted text, or the content of an activity in the course.
+     *
+     * @param array $params
+     * @param \context $context
+     * @return string
+     */
+    private static function source(array $params, \context $context): string {
+        $text = trim((string)($params['text'] ?? ''));
+        if (!empty($params['cmid'])) {
+            $course = $context->get_course_context();
+            [, $cm] = get_course_and_cm_from_cmid((int)$params['cmid'], '', $course->instanceid);
+            $text = trim(\local_aibridge\context\extractor::from_cm($cm) . "\n\n" . $text);
+        }
+        return clean_param($text, PARAM_RAW);
+    }
+
+    /**
+     * Question text, correct answer, weak options and the options that stay.
+     *
+     * @param array $params questionid, weak (answer ids).
+     * @param \context $context
+     * @return array
+     */
+    private static function question_options(array $params, \context $context): array {
+        global $DB;
+        $question = $DB->get_record('question', ['id' => (int)($params['questionid'] ?? 0)], 'id, questiontext, qtype',
+            MUST_EXIST);
+        if ($question->qtype !== 'multichoice') {
+            throw new \moodle_exception('errornotmultichoice', 'local_aibridge');
+        }
+        require_capability('moodle/question:editall', $context);
+        $answers = $DB->get_records('question_answers', ['question' => $question->id], 'id', 'id, answer, fraction');
+        $weakids = array_map('intval', (array)($params['weak'] ?? []));
+        $correct = '';
+        $weak = [];
+        $keep = [];
+        foreach ($answers as $answer) {
+            $text = trim(strip_tags((string)$answer->answer));
+            if ((float)$answer->fraction >= 1.0 || ($correct === '' && (float)$answer->fraction > 0)) {
+                $correct = $text;
+            } else if (in_array((int)$answer->id, $weakids, true)) {
+                $weak[] = $text;
+            } else {
+                $keep[] = $text;
+            }
+        }
+        if (!$weak) {
+            throw new \moodle_exception('errornoweak', 'local_aibridge');
+        }
+        return [(string)$question->questiontext, $correct, $weak, $keep];
+    }
+
+    /**
+     * Drafts a check-in message for an alert.
+     *
+     * @param array $params alertid.
+     * @param \context $context Course context.
+     * @param array $options Router options.
+     * @return array Router result.
+     */
+    private static function nudge(array $params, \context $context, array $options): array {
+        global $DB;
+        $alert = $DB->get_record('local_aibridge_alerts', ['id' => (int)($params['alertid'] ?? 0)], '*', MUST_EXIST);
+        $course = get_course((int)$alert->courseid);
+        $user = \core_user::get_user((int)$alert->userid, 'id, firstname, lastname, lastaccess', MUST_EXIST);
+        $facts = [
+            'Activity in the last 7 days is ' . round((float)$alert->recent, 1) . ' events per day, usually ' .
+                round((float)$alert->baseline, 1) . '.',
+        ];
+        $deadlines = \local_aibridge\analytics\engagement::missed_deadlines((int)$course->id, (int)$user->id);
+        if ($deadlines) {
+            $facts[] = 'Missed deadlines: ' . implode(', ', $deadlines) . '.';
+        }
+        // The scrubber turns the first name into the learner token and back, so the model never sees it.
+        $call = router::run(prompts::nudge($user->firstname . ' ' . $user->lastname, format_string($course->fullname), $facts,
+            $context->id), $options + ['nocache' => true]);
+        $DB->update_record('local_aibridge_alerts', (object)['id' => $alert->id, 'status' => 'drafted',
+            'draft' => trim($call['text']), 'auditid' => $call['auditid'], 'timemodified' => time()]);
+        \local_aibridge\event\nudge_drafted::fire($context->id, (int)$alert->id, [], (int)$alert->userid);
+        return $call;
+    }
+
+    /**
+     * A job of the current user.
+     *
+     * @param int $jobid
+     * @return \stdClass
+     */
+    public static function get_own(int $jobid): \stdClass {
+        global $DB, $USER;
+        return $DB->get_record('local_aibridge_jobs', ['id' => $jobid, 'userid' => $USER->id], '*', MUST_EXIST);
+    }
+}

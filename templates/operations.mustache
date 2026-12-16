@@ -1,0 +1,132 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_aibridge/operations
+
+    CoursePulse operations: health, dead-letter queue, archives, topics.
+
+    Example context (json):
+    {
+        "tabs": [{"name": "Health", "url": "#", "active": true}, {"name": "Dead-letter queue", "url": "#"}],
+        "ishealth": true,
+        "checks": [{"label": "AI backend", "detail": "Ollama answers", "ok": true, "statelabel": "OK", "fixurl": "#"}]
+    }
+}}
+<div class="local-aibridge-operations">
+    <ul class="nav nav-tabs mb-3">
+        {{#tabs}}
+        <li class="nav-item"><a class="nav-link {{#active}}active{{/active}}" {{#active}}aria-current="page"{{/active}} href="{{url}}">{{name}}</a></li>
+        {{/tabs}}
+    </ul>
+
+    {{#ishealth}}
+    <p class="text-body-secondary">{{#str}} health_intro, local_aibridge {{/str}}</p>
+    <ul class="list-group mb-3">
+        {{#checks}}
+        <li class="list-group-item d-flex align-items-start gap-3">
+            <span class="badge {{#ok}}text-bg-success{{/ok}}{{#warn}}text-bg-warning{{/warn}}{{#off}}text-bg-secondary{{/off}} mt-1">{{statelabel}}</span>
+            <div class="me-auto">
+                <div class="fw-semibold">{{label}}</div>
+                {{#detail}}<div class="small text-body-secondary">{{detail}}</div>{{/detail}}
+            </div>
+            {{#fixurl}}<a class="btn btn-sm btn-outline-secondary" href="{{fixurl}}">{{#str}} settings {{/str}}</a>{{/fixurl}}
+        </li>
+        {{/checks}}
+    </ul>
+    {{/ishealth}}
+
+    {{#isdlq}}
+    <div data-region="local-aibridge-dlq">
+        <p class="text-body-secondary">{{#str}} dlq_intro, local_aibridge, {{dlqtotal}} {{/str}}</p>
+        {{#hasdlq}}
+        <div class="d-flex flex-wrap gap-2 mb-2">
+            <button type="button" class="btn btn-primary" data-action="replay">{{#str}} replayselected, local_aibridge {{/str}}</button>
+            <button type="button" class="btn btn-outline-primary" data-action="replayall">{{#str}} replayall, local_aibridge {{/str}}</button>
+            <button type="button" class="btn btn-outline-danger ms-auto" data-action="discard">{{#str}} discardselected, local_aibridge {{/str}}</button>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle">
+                <thead><tr>
+                    <th scope="col"><input type="checkbox" class="form-check-input" data-action="selectall" aria-label="{{#str}} selectall {{/str}}"></th>
+                    <th scope="col">{{#str}} eventname, local_aibridge {{/str}}</th>
+                    <th scope="col">{{#str}} priority, local_aibridge {{/str}}</th>
+                    <th scope="col" class="text-end">{{#str}} retries, local_aibridge {{/str}}</th>
+                    <th scope="col">{{#str}} lasterror, local_aibridge {{/str}}</th>
+                    <th scope="col">{{#str}} time {{/str}}</th>
+                </tr></thead>
+                <tbody>
+                    {{#dlq}}
+                    <tr>
+                        <td><input type="checkbox" class="form-check-input" name="dlqid" value="{{id}}" aria-label="{{eventname}} {{id}}"></td>
+                        <td><code>{{eventname}}</code></td>
+                        <td>{{priority}}</td>
+                        <td class="text-end">{{retries}}</td>
+                        <td class="small">{{error}}</td>
+                        <td class="small text-nowrap">{{time}}</td>
+                    </tr>
+                    {{/dlq}}
+                </tbody>
+            </table>
+        </div>
+        {{/hasdlq}}
+        {{^hasdlq}}<p class="mb-0">{{#str}} dlqempty, local_aibridge {{/str}}</p>{{/hasdlq}}
+    </div>
+    {{/isdlq}}
+
+    {{#isarchives}}
+    <p class="text-body-secondary">{{#str}} archives_intro, local_aibridge {{/str}} <code>{{archiveroot}}</code></p>
+    {{#hasarchives}}
+    <div class="table-responsive">
+        <table class="table table-sm">
+            <thead><tr>
+                <th scope="col">{{#str}} day, local_aibridge {{/str}}</th>
+                <th scope="col">{{#str}} location, local_aibridge {{/str}}</th>
+                <th scope="col" class="text-end">{{#str}} rows, local_aibridge {{/str}}</th>
+                <th scope="col" class="text-end">{{#str}} size {{/str}}</th>
+                <th scope="col">SHA-256</th>
+                <th scope="col">{{#str}} purged, local_aibridge {{/str}}</th>
+            </tr></thead>
+            <tbody>
+                {{#archives}}
+                <tr><td>{{day}}</td><td class="small"><code>{{location}}</code></td><td class="text-end">{{rows}}</td>
+                    <td class="text-end">{{size}}</td><td class="small"><code>{{sha}}</code></td>
+                    <td>{{#purged}}{{#str}} yes {{/str}}{{/purged}}{{^purged}}{{#str}} no {{/str}}{{/purged}}</td></tr>
+                {{/archives}}
+            </tbody>
+        </table>
+    </div>
+    {{/hasarchives}}
+    {{^hasarchives}}<p class="mb-0">{{#str}} noarchives, local_aibridge {{/str}}</p>{{/hasarchives}}
+    {{/isarchives}}
+
+    {{#istopics}}
+    <p class="text-body-secondary">{{#str}} topics_intro, local_aibridge {{/str}}</p>
+    {{^rdkafka}}<div class="alert alert-info">{{#str}} rdkafkamissing, local_aibridge {{/str}}</div>{{/rdkafka}}
+    {{#topicerror}}<div class="alert alert-danger">{{topicerror}}</div>{{/topicerror}}
+    {{^topicerror}}
+    <table class="table table-sm">
+        <thead><tr><th scope="col">{{#str}} topic, local_aibridge {{/str}}</th><th scope="col" class="text-end">{{#str}} partitions, local_aibridge {{/str}}</th>
+            <th scope="col" class="text-end">{{#str}} replication, local_aibridge {{/str}}</th><th scope="col">{{#str}} topicconfig, local_aibridge {{/str}}</th></tr></thead>
+        <tbody>{{#topics}}<tr><td><code>{{name}}</code></td><td class="text-end">{{partitions}}</td><td class="text-end">{{replication}}</td>
+            <td class="small"><code>{{config}}</code></td></tr>{{/topics}}</tbody>
+    </table>
+    <p class="mb-1">{{#str}} consumergroups, local_aibridge {{/str}} <code>{{groups}}</code></p>
+    <label class="form-label mt-2" for="aib-commands">{{#str}} createcommands, local_aibridge {{/str}}</label>
+    <textarea class="form-control font-monospace small" id="aib-commands" rows="6" readonly>{{commands}}</textarea>
+    {{/topicerror}}
+    {{/istopics}}
+</div>

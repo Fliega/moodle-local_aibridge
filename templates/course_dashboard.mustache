@@ -1,0 +1,137 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_aibridge/course_dashboard
+
+    CoursePulse course dashboard. Widgets are filled by local_aibridge/dashboard.
+
+    Example context (json):
+    {
+        "courseid": 4, "contextid": 31, "cansend": true, "canai": true, "cangenerate": true, "mink": 5,
+        "windows": [{"days": 7, "label": "Last 7 days"}, {"days": 28, "label": "Last 28 days", "selected": true}],
+        "types": [{"value": "quiz", "label": "Quizzes"}],
+        "hasgroups": true, "groups": [{"id": 3, "name": "Gruppe A"}],
+        "days": [{"label": "Mon"}, {"label": "Tue"}],
+        "studiourl": "https://example.com/local/aibridge/generate.php?id=4"
+    }
+}}
+<div class="local-aibridge-dashboard" data-region="local-aibridge-dashboard" data-courseid="{{courseid}}">
+    <form class="local-aibridge-filters card card-body mb-3 d-flex flex-row flex-wrap align-items-end gap-3" data-region="filters">
+        <div>
+            <label class="form-label mb-1" for="aib-window-{{courseid}}">{{#str}} window, local_aibridge {{/str}}</label>
+            <select class="form-select" id="aib-window-{{courseid}}" name="days">
+                {{#windows}}<option value="{{days}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/windows}}
+            </select>
+        </div>
+        <div>
+            <label class="form-label mb-1" for="aib-type-{{courseid}}">{{#str}} activitytype, local_aibridge {{/str}}</label>
+            <select class="form-select" id="aib-type-{{courseid}}" name="type">
+                <option value="">{{#str}} alltypes, local_aibridge {{/str}}</option>
+                {{#types}}<option value="{{value}}">{{label}}</option>{{/types}}
+            </select>
+        </div>
+        {{#hasgroups}}
+        <div>
+            <label class="form-label mb-1" for="aib-group-{{courseid}}">{{#str}} group {{/str}}</label>
+            <select class="form-select" id="aib-group-{{courseid}}" name="groupid">
+                <option value="0">{{#str}} allparticipants {{/str}}</option>
+                {{#groups}}<option value="{{id}}">{{name}}</option>{{/groups}}
+            </select>
+        </div>
+        {{/hasgroups}}
+        <p class="local-aibridge-privacynote small text-body-secondary mb-0 ms-auto">
+            {{#str}} privacynote, local_aibridge, {{mink}} {{/str}}
+        </p>
+    </form>
+
+    <div class="row g-3 mb-3" data-region="summary" aria-live="polite">
+        {{#str}} loading, local_aibridge {{/str}}
+    </div>
+
+    <div class="row g-3 mb-3">
+        <section class="col-12 {{#cansend}}col-xl-7{{/cansend}}" aria-labelledby="aib-heatmap-title">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h3 class="h5 card-title" id="aib-heatmap-title">{{#str}} heatmap, local_aibridge {{/str}}</h3>
+                    <p class="small text-body-secondary">{{#str}} heatmap_help, local_aibridge {{/str}}</p>
+                    <div class="local-aibridge-heatmap" data-region="heatmap"
+                         data-days="{{#days}}{{label}},{{/days}}"></div>
+                </div>
+            </div>
+        </section>
+        {{#cansend}}
+        <section class="col-12 col-xl-5" aria-labelledby="aib-alerts-title">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h3 class="h5 card-title" id="aib-alerts-title">{{#str}} alerts, local_aibridge {{/str}}</h3>
+                    <p class="small text-body-secondary">{{#str}} alerts_help, local_aibridge {{/str}}</p>
+                    <ul class="list-unstyled mb-0 local-aibridge-alerts" data-region="alerts"></ul>
+                </div>
+            </div>
+        </section>
+        {{/cansend}}
+    </div>
+
+    <div class="row g-3 mb-3">
+        <section class="col-12 col-xl-6" aria-labelledby="aib-friction-title">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h3 class="h5 card-title" id="aib-friction-title">{{#str}} friction, local_aibridge {{/str}}</h3>
+                    <p class="small text-body-secondary">{{#str}} friction_help, local_aibridge {{/str}}</p>
+                    <div data-region="friction"></div>
+                </div>
+            </div>
+        </section>
+        <section class="col-12 col-xl-6" aria-labelledby="aib-attribution-title">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h3 class="h5 card-title" id="aib-attribution-title">{{#str}} attribution, local_aibridge {{/str}}</h3>
+                    <p class="small text-body-secondary">{{#str}} attribution_help, local_aibridge {{/str}}</p>
+                    <div data-region="attribution"></div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <section class="card mb-3" aria-labelledby="aib-psy-title">
+        <div class="card-body">
+            <div class="d-flex flex-wrap align-items-end gap-3 mb-2">
+                <h3 class="h5 card-title mb-0 me-auto" id="aib-psy-title">{{#str}} psychometrics, local_aibridge {{/str}}</h3>
+                <div data-region="quizselect"></div>
+            </div>
+            <p class="small text-body-secondary">{{#str}} psychometrics_help, local_aibridge {{/str}}</p>
+            <div data-region="psychometrics"></div>
+        </div>
+    </section>
+
+    {{#canai}}
+    <section class="card mb-3" aria-labelledby="aib-nl-title">
+        <div class="card-body">
+            <h3 class="h5 card-title" id="aib-nl-title">{{#str}} askdata, local_aibridge {{/str}}</h3>
+            <form class="d-flex gap-2" data-region="nlform">
+                <label class="visually-hidden" for="aib-nl-{{courseid}}">{{#str}} askdata, local_aibridge {{/str}}</label>
+                <input type="text" class="form-control" id="aib-nl-{{courseid}}" name="question" maxlength="500"
+                       placeholder="{{#str}} askdata_placeholder, local_aibridge {{/str}}">
+                <button type="submit" class="btn btn-primary text-nowrap">{{#str}} ask, local_aibridge {{/str}}</button>
+            </form>
+            <div class="mt-3" data-region="nlresult" aria-live="polite"></div>
+        </div>
+    </section>
+    {{/canai}}
+
+    {{#cansend}}{{> local_aibridge/nudge_drawer }}{{/cansend}}
+</div>

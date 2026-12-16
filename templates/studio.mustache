@@ -1,0 +1,131 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_aibridge/studio
+
+    AI studio: source, task, then a draft the teacher edits before saving.
+
+    Example context (json):
+    {
+        "courseid": 4, "sesskey": "abc", "actionurl": "https://example.com/local/aibridge/generate.php?id=4",
+        "hassources": true, "sources": [{"cmid": 7, "name": "Kapitel 3: Gleichstromkreise", "type": "Page"}],
+        "hasassignments": true, "assignments": [{"cmid": 9, "name": "Laborbericht 2"}],
+        "canimport": true, "provider": "Local model (OpenAI-compatible)"
+    }
+}}
+<div class="local-aibridge-studio" data-region="local-aibridge-studio" data-courseid="{{courseid}}">
+    <p class="text-body-secondary">{{#str}} studio_intro, local_aibridge {{/str}}</p>
+    <div class="row g-4">
+        <div class="col-12 col-lg-5">
+            <form class="card" data-region="request">
+                <div class="card-body">
+                    <h3 class="h5">{{#str}} step1, local_aibridge {{/str}}</h3>
+                    <div class="mb-3">
+                        <label class="form-label" for="aib-source">{{#str}} sourceactivity, local_aibridge {{/str}}</label>
+                        <select class="form-select" id="aib-source" name="cmid">
+                            <option value="0">{{#str}} nosourceactivity, local_aibridge {{/str}}</option>
+                            {{#sources}}<option value="{{cmid}}">{{name}} ({{type}})</option>{{/sources}}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="aib-text">{{#str}} sourcetext, local_aibridge {{/str}}</label>
+                        <textarea class="form-control" id="aib-text" name="text" rows="6"></textarea>
+                        <div class="form-text">{{#str}} sourcetext_help, local_aibridge {{/str}}</div>
+                    </div>
+                    <h3 class="h5">{{#str}} step2, local_aibridge {{/str}}</h3>
+                    <fieldset class="mb-3">
+                        <legend class="visually-hidden">{{#str}} task, local_aibridge {{/str}}</legend>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="purpose" id="aib-p-xml" value="quiz_xml" checked>
+                            <label class="form-check-label" for="aib-p-xml">{{#str}} purpose_quiz_xml, local_aibridge {{/str}}</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="purpose" id="aib-p-gift" value="gift">
+                            <label class="form-check-label" for="aib-p-gift">{{#str}} purpose_gift, local_aibridge {{/str}}</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="purpose" id="aib-p-rubric" value="rubric">
+                            <label class="form-check-label" for="aib-p-rubric">{{#str}} purpose_rubric, local_aibridge {{/str}}</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="purpose" id="aib-p-summary" value="summary">
+                            <label class="form-check-label" for="aib-p-summary">{{#str}} purpose_summary, local_aibridge {{/str}}</label>
+                        </div>
+                    </fieldset>
+                    <div class="row g-2 mb-3">
+                        <div class="col-8">
+                            <label class="form-label" for="aib-topic">{{#str}} topic, local_aibridge {{/str}}</label>
+                            <input type="text" class="form-control" id="aib-topic" name="topic" maxlength="200">
+                        </div>
+                        <div class="col-4" data-region="countfield">
+                            <label class="form-label" for="aib-count">{{#str}} questioncount, local_aibridge {{/str}}</label>
+                            <input type="number" class="form-control" id="aib-count" name="count" min="1" max="20" value="5">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary">{{#str}} generatedraft, local_aibridge {{/str}}</button>
+                    <p class="small text-body-secondary mt-2 mb-0">{{#str}} studio_privacy, local_aibridge, {{provider}} {{/str}}</p>
+                </div>
+            </form>
+        </div>
+        <div class="col-12 col-lg-7">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h3 class="h5">{{#str}} step3, local_aibridge {{/str}}</h3>
+                    <div data-region="status" aria-live="polite">
+                        <p class="text-body-secondary mb-0">{{#str}} draftwillappear, local_aibridge {{/str}}</p>
+                    </div>
+                    <form method="post" action="{{actionurl}}" data-region="save" hidden>
+                        <input type="hidden" name="sesskey" value="{{sesskey}}">
+                        <input type="hidden" name="jobid" value="">
+                        <input type="hidden" name="action" value="import">
+                        <input type="hidden" name="format" value="xml">
+                        <div data-region="preview" class="mb-3"></div>
+                        <label class="form-label" for="aib-draft">{{#str}} draft, local_aibridge {{/str}}</label>
+                        <textarea class="form-control font-monospace small mb-2" id="aib-draft" name="text" rows="14"></textarea>
+                        <p class="small text-body-secondary">{{#str}} aireview, local_aibridge {{/str}}</p>
+                        <div data-region="rubrictarget" class="row g-2 mb-3" hidden>
+                            {{#hasassignments}}
+                            <div class="col-md-6">
+                                <label class="form-label" for="aib-assign">{{#str}} assignment, local_aibridge {{/str}}</label>
+                                <select class="form-select" id="aib-assign" name="cmid">
+                                    {{#assignments}}<option value="{{cmid}}">{{name}}</option>{{/assignments}}
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="aib-rubricname">{{#str}} rubricname, local_aibridge {{/str}}</label>
+                                <input type="text" class="form-control" id="aib-rubricname" name="name" maxlength="255">
+                            </div>
+                            {{/hasassignments}}
+                            {{^hasassignments}}
+                            <p class="text-body-secondary mb-0">{{#str}} noassignments, local_aibridge {{/str}}</p>
+                            {{/hasassignments}}
+                        </div>
+                        <div class="d-flex flex-wrap gap-2">
+                            {{#canimport}}
+                            <button type="submit" class="btn btn-primary" data-action="import">{{#str}} importquestions, local_aibridge {{/str}}</button>
+                            {{/canimport}}
+                            {{#hasassignments}}
+                            <button type="submit" class="btn btn-primary" data-action="rubric" hidden>{{#str}} saverubric, local_aibridge {{/str}}</button>
+                            {{/hasassignments}}
+                            <button type="button" class="btn btn-outline-secondary" data-action="copy">{{#str}} copy, local_aibridge {{/str}}</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

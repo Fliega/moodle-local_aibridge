@@ -1,0 +1,67 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_aibridge/audit_log
+
+    AI disclosure log.
+
+    Example context (json):
+    {
+        "summary": [{"purpose": "quiz_xml", "calls": 42, "cached": 5, "latency": "8.4", "editratio": "23 %", "redactions": 12}],
+        "rows": [{"time": "12/03/26, 09:14", "user": "Dr. Lena Weber", "purpose": "quiz_xml", "mode": "none",
+            "provider": "openai", "model": "llama3.1:8b", "status": "ok", "cached": false, "redactions": 2,
+            "latency": "8.12", "editratio": "18 %", "context": "Course: Grundlagen der Statistik"}]
+    }
+}}
+<div class="local-aibridge-audit">
+    <p class="text-body-secondary">{{#str}} auditlog_intro, local_aibridge {{/str}}</p>
+    <h3 class="h5">{{#str}} last30days, local_aibridge {{/str}}</h3>
+    <div class="table-responsive">
+        <table class="table table-sm">
+            <thead><tr>
+                <th scope="col">{{#str}} purpose, local_aibridge {{/str}}</th>
+                <th scope="col" class="text-end">{{#str}} calls, local_aibridge {{/str}}</th>
+                <th scope="col" class="text-end">{{#str}} cachehits, local_aibridge {{/str}}</th>
+                <th scope="col" class="text-end">{{#str}} avglatency, local_aibridge {{/str}}</th>
+                <th scope="col" class="text-end">{{#str}} editratio, local_aibridge {{/str}}</th>
+                <th scope="col" class="text-end">{{#str}} redactions, local_aibridge {{/str}}</th>
+            </tr></thead>
+            <tbody>
+                {{#summary}}<tr><td>{{purpose}}</td><td class="text-end">{{calls}}</td><td class="text-end">{{cached}}</td>
+                    <td class="text-end">{{latency}} s</td><td class="text-end">{{editratio}}</td><td class="text-end">{{redactions}}</td></tr>{{/summary}}
+            </tbody>
+        </table>
+    </div>
+    <h3 class="h5 mt-3">{{#str}} calls, local_aibridge {{/str}}</h3>
+    <div class="table-responsive">
+        <table class="table table-sm small">
+            <thead><tr>
+                <th scope="col">{{#str}} time {{/str}}</th><th scope="col">{{#str}} user {{/str}}</th>
+                <th scope="col">{{#str}} context, role {{/str}}</th><th scope="col">{{#str}} purpose, local_aibridge {{/str}}</th>
+                <th scope="col">{{#str}} mode, local_aibridge {{/str}}</th><th scope="col">{{#str}} model, local_aibridge {{/str}}</th>
+                <th scope="col">{{#str}} status {{/str}}</th><th scope="col" class="text-end">{{#str}} redactions, local_aibridge {{/str}}</th>
+                <th scope="col" class="text-end">{{#str}} latency, local_aibridge {{/str}}</th><th scope="col" class="text-end">{{#str}} editratio, local_aibridge {{/str}}</th>
+            </tr></thead>
+            <tbody>
+                {{#rows}}<tr><td class="text-nowrap">{{time}}</td><td>{{user}}</td><td>{{context}}</td><td>{{purpose}}</td><td>{{mode}}</td>
+                    <td>{{provider}} / {{model}}{{#cached}} <span class="badge text-bg-secondary">{{#str}} cached, local_aibridge {{/str}}</span>{{/cached}}</td>
+                    <td>{{status}}</td><td class="text-end">{{redactions}}</td><td class="text-end">{{latency}} s</td><td class="text-end">{{editratio}}</td></tr>{{/rows}}
+                {{^rows}}<tr><td colspan="10">{{#str}} nodata, local_aibridge {{/str}}</td></tr>{{/rows}}
+            </tbody>
+        </table>
+    </div>
+</div>

@@ -1,0 +1,118 @@
+/**
+ * Styles of local_aibridge.
+ *
+ * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @author     Fliega
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+/* CoursePulse dashboard. Every selector is scoped to the plugin's own wrappers. */
+.local-aibridge-heatmap-table {
+    border-collapse: separate;
+    border-spacing: 2px;
+}
+.local-aibridge-heatmap-table th {
+    font-weight: 400;
+}
+.local-aibridge-heat {
+    width: 1.35rem;
+    height: 1.35rem;
+    border-radius: 3px;
+    background: var(--bs-tertiary-bg);
+}
+.local-aibridge-heat-1 { background: color-mix(in srgb, var(--bs-primary) 18%, var(--bs-body-bg)); }
+.local-aibridge-heat-2 { background: color-mix(in srgb, var(--bs-primary) 36%, var(--bs-body-bg)); }
+.local-aibridge-heat-3 { background: color-mix(in srgb, var(--bs-primary) 55%, var(--bs-body-bg)); }
+.local-aibridge-heat-4 { background: color-mix(in srgb, var(--bs-primary) 75%, var(--bs-body-bg)); }
+.local-aibridge-heat-5 { background: var(--bs-primary); }
+.local-aibridge-heat-x {
+    background: repeating-linear-gradient(45deg, var(--bs-tertiary-bg), var(--bs-tertiary-bg) 3px,
+        var(--bs-border-color) 3px, var(--bs-border-color) 5px);
+}
+.local-aibridge-heat-key {
+    display: inline-block;
+    width: .9rem;
+    height: .9rem;
+}
+
+.local-aibridge-friction {
+    width: 100%;
+    height: auto;
+    max-height: 320px;
+}
+.local-aibridge-friction-zone { fill: color-mix(in srgb, var(--bs-warning) 14%, transparent); }
+.local-aibridge-axis { stroke: var(--bs-border-color); }
+.local-aibridge-axis-label,
+.local-aibridge-tick {
+    fill: var(--bs-secondary-color);
+    font-size: 11px;
+}
+.local-aibridge-dot {
+    fill: color-mix(in srgb, var(--bs-primary) 70%, transparent);
+    stroke: var(--bs-body-bg);
+}
+.local-aibridge-dot-friction { fill: var(--bs-warning); stroke: var(--bs-body-color); }
+
+.local-aibridge-bar-track {
+    height: .6rem;
+    background: var(--bs-tertiary-bg);
+    border-radius: .3rem;
+}
+.local-aibridge-bar {
+    height: 100%;
+    border-radius: .3rem;
+    background: var(--bs-success);
+}
+.local-aibridge-bar-neg { background: var(--bs-danger); }
+
+/* Curriculum funnel. */
+.local-aibridge-funnel-track {
+    height: 1.4rem;
+    background: color-mix(in srgb, var(--bs-primary) 15%, var(--bs-body-bg));
+    border-radius: .25rem;
+}
+.local-aibridge-funnel-bar {
+    height: 100%;
+    background: var(--bs-primary);
+    border-radius: .25rem;
+}
+
+/* Nudge drawer. */
+.local-aibridge-drawer {
+    position: fixed;
+    inset: 0;
+    z-index: 1060;
+    background: rgba(0, 0, 0, .35);
+}
+.local-aibridge-drawer-panel {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(32rem, 100%);
+    overflow-y: auto;
+}
+body.local-aibridge-drawer-open { overflow: hidden; }
+
+/* Learner tutor. */
+.local-aibridge-tutor {
+    position: fixed;
+    right: 1.25rem;
+    bottom: 1.25rem;
+    z-index: 1040;
+}
+.local-aibridge-tutor-panel {
+    position: absolute;
+    right: 0;
+    bottom: 3.25rem;
+    width: min(24rem, calc(100vw - 2.5rem));
+}
+.local-aibridge-tutor-log {
+    max-height: 40vh;
+    overflow-y: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .local-aibridge-bar,
+    .local-aibridge-funnel-bar { transition: width .3s ease; }
+}
