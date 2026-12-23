@@ -38,7 +38,6 @@ use local_aibridge\parser\rubric_parser;
  * @covers     \local_aibridge\parser\distractor_parser
  */
 final class parser_test extends \advanced_testcase {
-
     /**
      * Broken JSON as small models write it.
      *
@@ -46,7 +45,10 @@ final class parser_test extends \advanced_testcase {
      */
     public static function json_provider(): array {
         return [
-            'fenced, single quotes, trailing commas' => ["Sure!\n```json\n{'a': [1, 2,], 'b': 'x',}\n```", ['a' => [1, 2], 'b' => 'x']],
+            'fenced, single quotes, trailing commas' => [
+                "Sure!\n\x60\x60\x60json\n{'a': [1, 2,], 'b': 'x',}\n\x60\x60\x60",
+                ['a' => [1, 2], 'b' => 'x'],
+            ],
             'unquoted keys and comments' => ["{a: 1, // first\n b: /* second */ 2}", ['a' => 1, 'b' => 2]],
             'python literals' => ['{"a": None, "b": True, "c": False}', ['a' => null, 'b' => true, 'c' => false]],
             'truncated' => ['{"list": [1, 2, {"x": "y"', ['list' => [1, 2, ['x' => 'y']]]],
@@ -70,15 +72,18 @@ final class parser_test extends \advanced_testcase {
      * GIFT with the usual mistakes, and the round trip through the writer.
      */
     public function test_gift(): void {
-        $text = "Here are your questions:\n\n::Q1::2+2? {=4 ~3 ~5}\n\n::Q2::Ohm's law relates\n{\n* voltage, current and resistance\n" .
+        $text = "Here are your questions:\n\n::Q1::2+2? {=4 ~3 ~5}\n\n" .
+            "::Q2::Ohm's law relates\n{\n* voltage, current and resistance\n" .
             "- mass and energy\n}\n\n::Q3::The sky is blue {T}\n\n::Q4::Capital of Switzerland {=Bern =Berne}\n\n" .
             "::Q5::Missing brace {=a ~b\n::Q6::Ratio 1\\:2 {=yes ~no}";
         $result = gift_parser::parse($text);
         $this->assertCount(6, $result['questions']);
         $this->assertSame([], $result['errors']);
         $this->assertTrue($result['repaired']);
-        $this->assertSame(['multichoice', 'multichoice', 'truefalse', 'shortanswer', 'multichoice', 'multichoice'],
-            array_column($result['questions'], 'type'));
+        $this->assertSame(
+            ['multichoice', 'multichoice', 'truefalse', 'shortanswer', 'multichoice', 'multichoice'],
+            array_column($result['questions'], 'type')
+        );
         $again = gift_parser::parse(gift_parser::write($result['questions']));
         $this->assertSame(array_column($result['questions'], 'questiontext'), array_column($again['questions'], 'questiontext'));
     }
@@ -87,11 +92,11 @@ final class parser_test extends \advanced_testcase {
      * Moodle XML repair and validation.
      */
     public function test_moodle_xml(): void {
-        $text = "```xml\n<question type=\"multichoice\"><name><text>R & D</text></name><questiontext><text>Which?</text>" .
+        $text = "\x60\x60\x60xml\n<question type=\"multichoice\"><name><text>R & D</text></name><questiontext><text>Which?</text>" .
             "</questiontext><answer fraction=\"100\"><text>A</text></answer><answer fraction=\"0\"><text>B</text></answer>" .
             "<answer fraction=\"0\"><text>a</text></answer></question>\n<question type=\"multichoice\"><questiontext><text>" .
             "No correct</text></questiontext><answer fraction=\"0\"><text>x</text></answer><answer fraction=\"0\">" .
-            "<text>y</text></answer></question>\n```";
+            "<text>y</text></answer></question>\n\x60\x60\x60";
         $result = moodle_xml_parser::parse($text);
         $this->assertCount(1, $result['questions']);
         $this->assertCount(2, $result['questions'][0]['answers'], 'Duplicate option "a" is dropped.');

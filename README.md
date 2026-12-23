@@ -140,13 +140,15 @@ Site administration > Plugins > Plugins overview > Uninstall. The plugin's table
 
 | Capability | Context | Default roles | Allows |
 |---|---|---|---|
-| `local/aibridge:useai` | Course | Student, teacher, editing teacher, manager | Use the AI tutor |
+| `local/aibridge:useai` | Course | Student, teacher, editing teacher, manager | Use the AI tutor, plain-language analytics and check-in drafts |
 | `local/aibridge:generatecontent` | Course | Editing teacher, manager | Use the AI studio, repair distractors |
-| `local/aibridge:viewcoursedashboard` | Course | Teacher, editing teacher, manager | See the CoursePulse dashboard |
+| `local/aibridge:viewcoursedashboard` | Course | Teacher, editing teacher, manager | See the CoursePulse dashboard. Quiz statistics also need `mod/quiz:viewreports` |
 | `local/aibridge:sendnudges` | Course | Teacher, editing teacher, manager | Draft and send check-in messages |
 | `local/aibridge:viewinstitutionaldata` | Category | Manager | Institutional reports and funnels |
 | `local/aibridge:managedlq` | System | Manager | Operations pages, dead-letter queue |
-| `local/aibridge:configure` | System | Manager | Plugin settings |
+| `local/aibridge:configure` | System | Manager | AI disclosure log. The settings pages need `moodle/site:config` |
+
+In courses with separate groups, people without `moodle/site:accessallgroups` see figures and alerts of their own groups only.
 
 ## Web services
 
@@ -170,7 +172,7 @@ Errors come back as standard Moodle exceptions, for example `errorratelimit` whe
 - Prompts are scrubbed before they leave Moodle; answers are rehydrated inside Moodle.
 - External stores, Kafka and Parquet archives receive pseudonyms (HMAC of the user id with a site secret), never ids, names or IP addresses.
 - Every aggregate shown is suppressed below k learners; optional Laplace noise.
-- Deleting a user removes their cubes, outbox rows, alerts and jobs, anonymises their audit entries and sends a tombstone to Kafka or the store.
+- Deleting a user removes their cubes, outbox rows, alerts and jobs, anonymises their audit entries and sends a tombstone to Kafka or the store. A deletion through Moodle's data requests does the same for the approved contexts; the external store then forgets the person completely.
 - The privacy provider exports and deletes all plugin data and declares the AI backend and analytics stores as external locations.
 - Events are logged for AI calls, saved drafts, alerts, messages, dashboard and report views, archives, purges, dead-letter actions and erasures.
 

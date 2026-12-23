@@ -31,7 +31,6 @@ use local_aibridge\local\pseudonym;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class xapi_mapper {
-
     /**
      * The statement.
      *
@@ -78,7 +77,14 @@ final class xapi_mapper {
      */
     public static function uuid(string $name): string {
         $hash = sha1('local_aibridge:' . $name);
-        return sprintf('%s-%s-5%s-%x%s-%s', substr($hash, 0, 8), substr($hash, 8, 4), substr($hash, 13, 3),
-            (hexdec($hash[16]) & 0x3) | 0x8, substr($hash, 17, 3), substr($hash, 20, 12));
+        return sprintf(
+            '%s-%s-5%s-%x%s-%s',
+            substr($hash, 0, 8),
+            substr($hash, 8, 4),
+            substr($hash, 13, 3),
+            (hexdec($hash[16]) & 0x3) | 0x8,
+            substr($hash, 17, 3),
+            substr($hash, 20, 12)
+        );
     }
 }

@@ -33,7 +33,6 @@ use core_external\external_value;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class draft_nudge extends external_api {
-
     /**
      * Parameters.
      *
@@ -57,6 +56,10 @@ class draft_nudge extends external_api {
         self::validate_context($context);
         require_capability('local/aibridge:sendnudges', $context);
         require_capability('local/aibridge:useai', $context);
+        \local_aibridge\analytics\group_access::require_learner((int)$alert->courseid, (int)$alert->userid);
+        if (!in_array($alert->status, ['open', 'drafted'], true)) {
+            throw new \moodle_exception('erroralertclosed', 'local_aibridge');
+        }
         return ['jobid' => \local_aibridge\local\jobs::queue('nudge', ['alertid' => (int)$alert->id], $context->id)];
     }
 

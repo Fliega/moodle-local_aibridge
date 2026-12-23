@@ -44,7 +44,7 @@ export const render = (region, selectregion, data, str, opts) => {
         region.replaceChildren(empty(str.noquizzes));
         return;
     }
-    const select = el('select', {class: 'form-select', 'aria-label': str.quiz},
+    const select = el('select', {'class': 'form-select', 'aria-label': str.quiz},
         data.quizzes.map((q) => el('option', {value: q.quizid, selected: q.selected, text: q.name})));
     select.addEventListener('change', () => opts.onquiz(parseInt(select.value, 10)));
     selectregion.append(select);
@@ -54,37 +54,37 @@ export const render = (region, selectregion, data, str, opts) => {
         region.replaceChildren(empty(fill(str.toofewattempts, stats.attempts)));
         return;
     }
-    const facts = el('dl', {class: 'row small mb-2'}, [
-        el('dt', {class: 'col-auto', text: str.attempts}), el('dd', {class: 'col-auto', text: num(stats.attempts)}),
-        el('dt', {class: 'col-auto', text: str.alpha}), el('dd', {class: 'col-auto', text: num(stats.alpha, 2)}),
-        el('dt', {class: 'col-auto', text: str.sem}), el('dd', {class: 'col-auto', text: num(stats.sem, 2)}),
+    const facts = el('dl', {'class': 'row small mb-2'}, [
+        el('dt', {'class': 'col-auto', text: str.attempts}), el('dd', {'class': 'col-auto', text: num(stats.attempts)}),
+        el('dt', {'class': 'col-auto', text: str.alpha}), el('dd', {'class': 'col-auto', text: num(stats.alpha, 2)}),
+        el('dt', {'class': 'col-auto', text: str.sem}), el('dd', {'class': 'col-auto', text: num(stats.sem, 2)}),
     ]);
     const rows = [];
     (stats.items || []).forEach((item) => {
         const weak = (item.distractors || []).filter((d) => d.weak);
-        const action = el('td', {class: 'text-end'});
+        const action = el('td', {'class': 'text-end'});
         if (opts.cangenerate && weak.length) {
-            const button = el('button', {type: 'button', class: 'btn btn-sm btn-outline-primary', text: str.repairdistractors});
+            const button = el('button', {type: 'button', 'class': 'btn btn-sm btn-outline-primary', text: str.repairdistractors});
             button.addEventListener('click', () => repair(button, item, weak, data.cmid, str, opts));
             action.append(button);
         }
-        rows.push(el('tr', {class: item.flag ? 'table-warning' : ''}, [
+        rows.push(el('tr', {'class': item.flag ? 'table-warning' : ''}, [
             el('td', {text: String(item.slot)}),
             el('td', {text: item.name || ''}),
-            el('td', {class: 'text-end', text: percent(item.facility)}),
-            el('td', {class: 'text-end', text: num(item.discrimination, 2)}),
-            el('td', {class: 'text-end', text: item.distractorefficiency === null ? '–' : percent(item.distractorefficiency)}),
-            el('td', {}, item.flag ? [el('span', {class: 'badge text-bg-warning', text: str.review})] : []),
+            el('td', {'class': 'text-end', text: percent(item.facility)}),
+            el('td', {'class': 'text-end', text: num(item.discrimination, 2)}),
+            el('td', {'class': 'text-end', text: item.distractorefficiency === null ? '–' : percent(item.distractorefficiency)}),
+            el('td', {}, item.flag ? [el('span', {'class': 'badge text-bg-warning', text: str.review})] : []),
             action,
         ]));
         rows.push(el('tr', {hidden: true, 'data-region': 'proposals-' + item.slot}, [el('td', {colspan: 7})]));
     });
-    const table = el('table', {class: 'table table-sm align-middle'}, [
+    const table = el('table', {'class': 'table table-sm align-middle'}, [
         el('thead', {}, [el('tr', {}, [str.slot, str.question, str.facility, str.discrimination, str.distractorefficiency, '', '']
-            .map((label, i) => el('th', {scope: 'col', class: i >= 2 && i <= 4 ? 'text-end' : '', text: label})))]),
+            .map((label, i) => el('th', {scope: 'col', 'class': i >= 2 && i <= 4 ? 'text-end' : '', text: label})))]),
         el('tbody', {}, rows),
     ]);
-    region.replaceChildren(facts, el('div', {class: 'table-responsive'}, [table]));
+    region.replaceChildren(facts, el('div', {'class': 'table-responsive'}, [table]));
 };
 
 /**
@@ -107,18 +107,18 @@ const repair = (button, item, weak, cmid, str, opts) => {
     .then(({jobid}) => wait(jobid))
     .then((result) => {
         const cell = row.firstElementChild;
-        const list = el('ul', {class: 'mb-2'}, (result.distractors || []).map((d) => el('li', {}, [
-            el('del', {class: 'text-body-secondary me-2', text: d.replaces}),
+        const list = el('ul', {'class': 'mb-2'}, (result.distractors || []).map((d) => el('li', {}, [
+            el('del', {'class': 'text-body-secondary me-2', text: d.replaces}),
             el('strong', {text: d.text}),
-            d.rationale ? el('div', {class: 'small text-body-secondary', text: d.rationale}) : '',
+            d.rationale ? el('div', {'class': 'small text-body-secondary', text: d.rationale}) : '',
         ])));
         const edit = new URL(Config.wwwroot + '/question/bank/editquestion/question.php');
         edit.searchParams.set('id', item.questionid);
         edit.searchParams.set('cmid', cmid);
         cell.replaceChildren(
-            el('p', {class: 'small mb-1', text: str.proposals}), list,
-            el('p', {class: 'small text-body-secondary mb-1', text: str.aireview}),
-            el('a', {class: 'btn btn-sm btn-primary', href: edit.toString(), text: str.editquestion}));
+            el('p', {'class': 'small mb-1', text: str.proposals}), list,
+            el('p', {'class': 'small text-body-secondary mb-1', text: str.aireview}),
+            el('a', {'class': 'btn btn-sm btn-primary', href: edit.toString(), text: str.editquestion}));
         row.hidden = false;
         addToast(fill(str.proposalsready, (result.distractors || []).length));
         return;

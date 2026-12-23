@@ -27,7 +27,6 @@ namespace local_aibridge\event;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class learner_data_erased extends base {
-
     /**
      * Init.
      *
@@ -53,7 +52,8 @@ class learner_data_erased extends base {
      * @return string
      */
     public function get_description() {
-        return "{$this->who()} erased CoursePulse data of the user with id '{$this->relateduserid}': {$this->other['rows']} row(s), tombstone queued {$this->other['tombstone']}.";
+        return "{$this->who()} erased CoursePulse data of the user with id '{$this->relateduserid}': {$this->other['rows']} " .
+            "row(s), tombstone queued {$this->other['tombstone']}.";
     }
 
     /**

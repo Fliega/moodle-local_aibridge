@@ -33,7 +33,6 @@ use local_aibridge\local\config;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class semantic_cache {
-
     /** @var int How many recent entries a semantic lookup compares. Bounded so a lookup stays cheap. */
     public const CANDIDATES = 200;
 
@@ -108,9 +107,15 @@ final class semantic_cache {
     public static function nearest(int $contextid, string $purpose, string $model, array $vector): ?array {
         global $DB;
         $threshold = config::float('similarity');
-        $rows = $DB->get_records_select('local_aibridge_cache',
+        $rows = $DB->get_records_select(
+            'local_aibridge_cache',
             'contextid = ? AND purpose = ? AND model = ? AND embedding IS NOT NULL',
-            [$contextid, $purpose, $model], 'timeused DESC', 'id, embedding, response', 0, self::CANDIDATES);
+            [$contextid, $purpose, $model],
+            'timeused DESC',
+            'id, embedding, response',
+            0,
+            self::CANDIDATES
+        );
         $best = null;
         foreach ($rows as $row) {
             $other = json_decode((string)$row->embedding, true);
@@ -141,8 +146,15 @@ final class semantic_cache {
      * @param float[]|null $vector
      * @return void
      */
-    public static function put(string $hash, int $contextid, string $purpose, string $model, string $prompt,
-            string $response, ?array $vector): void {
+    public static function put(
+        string $hash,
+        int $contextid,
+        string $purpose,
+        string $model,
+        string $prompt,
+        string $response,
+        ?array $vector
+    ): void {
         global $DB;
         $now = time();
         if (!$DB->record_exists('local_aibridge_cache', ['hash' => $hash])) {

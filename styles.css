@@ -1,3 +1,5 @@
+/* The validator does not know min(), max() and clamp(). */
+/* stylelint-disable csstree/validator */
 /**
  * Styles of local_aibridge.
  *
@@ -20,14 +22,30 @@
     border-radius: 3px;
     background: var(--bs-tertiary-bg);
 }
-.local-aibridge-heat-1 { background: color-mix(in srgb, var(--bs-primary) 18%, var(--bs-body-bg)); }
-.local-aibridge-heat-2 { background: color-mix(in srgb, var(--bs-primary) 36%, var(--bs-body-bg)); }
-.local-aibridge-heat-3 { background: color-mix(in srgb, var(--bs-primary) 55%, var(--bs-body-bg)); }
-.local-aibridge-heat-4 { background: color-mix(in srgb, var(--bs-primary) 75%, var(--bs-body-bg)); }
-.local-aibridge-heat-5 { background: var(--bs-primary); }
+.local-aibridge-heat-1 {
+    background: color-mix(in srgb, var(--bs-primary) 18%, var(--bs-body-bg));
+}
+.local-aibridge-heat-2 {
+    background: color-mix(in srgb, var(--bs-primary) 36%, var(--bs-body-bg));
+}
+.local-aibridge-heat-3 {
+    background: color-mix(in srgb, var(--bs-primary) 55%, var(--bs-body-bg));
+}
+.local-aibridge-heat-4 {
+    background: color-mix(in srgb, var(--bs-primary) 75%, var(--bs-body-bg));
+}
+.local-aibridge-heat-5 {
+    background: var(--bs-primary);
+}
 .local-aibridge-heat-x {
-    background: repeating-linear-gradient(45deg, var(--bs-tertiary-bg), var(--bs-tertiary-bg) 3px,
-        var(--bs-border-color) 3px, var(--bs-border-color) 5px);
+    background:
+        repeating-linear-gradient(
+            45deg,
+            var(--bs-tertiary-bg),
+            var(--bs-tertiary-bg) 3px,
+            var(--bs-border-color) 3px,
+            var(--bs-border-color) 5px
+        );
 }
 .local-aibridge-heat-key {
     display: inline-block;
@@ -40,8 +58,12 @@
     height: auto;
     max-height: 320px;
 }
-.local-aibridge-friction-zone { fill: color-mix(in srgb, var(--bs-warning) 14%, transparent); }
-.local-aibridge-axis { stroke: var(--bs-border-color); }
+.local-aibridge-friction-zone {
+    fill: color-mix(in srgb, var(--bs-warning) 14%, transparent);
+}
+.local-aibridge-axis {
+    stroke: var(--bs-border-color);
+}
 .local-aibridge-axis-label,
 .local-aibridge-tick {
     fill: var(--bs-secondary-color);
@@ -51,7 +73,10 @@
     fill: color-mix(in srgb, var(--bs-primary) 70%, transparent);
     stroke: var(--bs-body-bg);
 }
-.local-aibridge-dot-friction { fill: var(--bs-warning); stroke: var(--bs-body-color); }
+.local-aibridge-dot-friction {
+    fill: var(--bs-warning);
+    stroke: var(--bs-body-color);
+}
 
 .local-aibridge-bar-track {
     height: .6rem;
@@ -63,7 +88,9 @@
     border-radius: .3rem;
     background: var(--bs-success);
 }
-.local-aibridge-bar-neg { background: var(--bs-danger); }
+.local-aibridge-bar-neg {
+    background: var(--bs-danger);
+}
 
 /* Curriculum funnel. */
 .local-aibridge-funnel-track {
@@ -92,7 +119,9 @@
     width: min(32rem, 100%);
     overflow-y: auto;
 }
-body.local-aibridge-drawer-open { overflow: hidden; }
+body.local-aibridge-drawer-open {
+    overflow: hidden;
+}
 
 /* Learner tutor. */
 .local-aibridge-tutor {
@@ -114,5 +143,7 @@ body.local-aibridge-drawer-open { overflow: hidden; }
 
 @media (prefers-reduced-motion: no-preference) {
     .local-aibridge-bar,
-    .local-aibridge-funnel-bar { transition: width .3s ease; }
+    .local-aibridge-funnel-bar {
+        transition: width .3s ease;
+    }
 }

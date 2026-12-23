@@ -67,16 +67,20 @@ $data = [
     'contextid' => (int)$context->id,
     'windows' => array_map(static fn($d) => ['days' => $d, 'label' => get_string('lastndays', 'local_aibridge', $d),
         'selected' => $d === 28], dashboard::WINDOWS),
-    'types' => array_map(static fn($t) => ['value' => $t, 'label' => get_string('type_' . $t, 'local_aibridge')],
-        engagement::TYPES),
+    'types' => array_map(
+        static fn($t) => ['value' => $t, 'label' => get_string('type_' . $t, 'local_aibridge')],
+        engagement::TYPES
+    ),
     'hasgroups' => !empty($groups),
     'groups' => $groups,
     'cansend' => $cansend,
     'canai' => $canai,
     'cangenerate' => $cangenerate,
     'mink' => \local_aibridge\local\config::int('mink'),
-    'days' => array_map(static fn($d) => ['label' => get_string($d, 'calendar')],
-        ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']),
+    'days' => array_map(
+        static fn($d) => ['label' => get_string($d, 'calendar')],
+        ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
+    ),
     'studiourl' => (new moodle_url('/local/aibridge/generate.php', ['id' => $course->id]))->out(false),
 ];
 

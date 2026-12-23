@@ -27,7 +27,6 @@ namespace local_aibridge\event;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class alert_dismissed extends base {
-
     /**
      * Init.
      *
@@ -54,7 +53,8 @@ class alert_dismissed extends base {
      * @return string
      */
     public function get_description() {
-        return "{$this->who()} dismissed the engagement alert with id '{$this->objectid}' for the user with id '{$this->relateduserid}'.";
+        return "{$this->who()} dismissed the engagement alert with id '{$this->objectid}' for the user with id " .
+            "'{$this->relateduserid}'.";
     }
 
     /**

@@ -27,7 +27,6 @@ namespace local_aibridge\parser;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class distractor_parser {
-
     /**
      * Parses model output.
      *

@@ -27,7 +27,6 @@ namespace local_aibridge\event;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class ai_draft_saved extends base {
-
     /**
      * Init.
      *
@@ -54,7 +53,8 @@ class ai_draft_saved extends base {
      * @return string
      */
     public function get_description() {
-        return "{$this->who()} saved an AI draft for '{$this->other['purpose']}' with {$this->other['items']} item(s); edit ratio {$this->other['editratio']}. Audit id '{$this->objectid}'.";
+        return "{$this->who()} saved an AI draft for '{$this->other['purpose']}' with {$this->other['items']} item(s); edit " .
+            "ratio {$this->other['editratio']}. Audit id '{$this->objectid}'.";
     }
 
     /**

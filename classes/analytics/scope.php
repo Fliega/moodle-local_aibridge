@@ -27,7 +27,6 @@ namespace local_aibridge\analytics;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class scope {
-
     /** @var int Most courses in one institutional query. */
     public const MAX_COURSES = 2000;
 
@@ -54,8 +53,11 @@ final class scope {
         }
         if ($context instanceof \context_system) {
             require_capability('local/aibridge:viewinstitutionaldata', $context);
-            return array_slice(array_map('intval', $DB->get_fieldset_select('course', 'id', 'id <> ?', [SITEID])), 0,
-                self::MAX_COURSES);
+            return array_slice(
+                array_map('intval', $DB->get_fieldset_select('course', 'id', 'id <> ?', [SITEID])),
+                0,
+                self::MAX_COURSES
+            );
         }
         throw new \invalid_parameter_exception('context');
     }

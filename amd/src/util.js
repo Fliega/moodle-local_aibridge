@@ -24,6 +24,8 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+/* eslint-disable no-nested-ternary */
+
 import Ajax from 'core/ajax';
 import {getStrings} from 'core/str';
 
@@ -133,4 +135,4 @@ export const num = (value, digits = 0) => (value === null || value === undefined
  * @param {string} text
  * @returns {HTMLElement}
  */
-export const empty = (text) => el('p', {class: 'text-body-secondary mb-0', text});
+export const empty = (text) => el('p', {'class': 'text-body-secondary mb-0', text});

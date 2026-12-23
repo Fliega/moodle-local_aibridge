@@ -29,7 +29,6 @@ use local_aibridge\local\config;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class output {
-
     /** @var string[] Activities the tutor appears on. Quizzes never: the tutor must not become an exam aid. */
     public const TUTOR_MODULES = ['page', 'book', 'lesson', 'resource', 'assign', 'label'];
 
@@ -41,8 +40,10 @@ final class output {
      */
     public static function before_footer(\core\hook\output\before_footer_html_generation $hook): void {
         global $PAGE, $OUTPUT;
-        if (during_initial_install() || !config::bool('aienabled') || !config::bool('tutorenabled') || !$PAGE->cm
-                || !in_array($PAGE->cm->modname, self::TUTOR_MODULES, true) || $PAGE->pagelayout === 'embedded') {
+        if (
+            during_initial_install() || !config::bool('aienabled') || !config::bool('tutorenabled') || !$PAGE->cm
+                || !in_array($PAGE->cm->modname, self::TUTOR_MODULES, true) || $PAGE->pagelayout === 'embedded'
+        ) {
             return;
         }
         $context = \context_module::instance($PAGE->cm->id);

@@ -33,18 +33,18 @@ use local_aibridge\local\config;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class resource_attribution {
-
     /**
      * Uplift per resource.
      *
      * @param int $courseid
      * @param int $from
      * @param int $to
+     * @param int[]|null $userids Only these learners, null for all.
      * @return array[]
      */
-    public static function build(int $courseid, int $from, int $to): array {
+    public static function build(int $courseid, int $from, int $to, ?array $userids = null): array {
         global $DB;
-        $learners = engagement::learners($courseid);
+        $learners = $userids ?? engagement::learners($courseid);
         $k = config::int('mink');
         if (count($learners) < 2 * $k) {
             return [];
@@ -53,10 +53,13 @@ final class resource_attribution {
         if (count($grades) < 2 * $k) {
             return [];
         }
-        [$where, $params] = engagement::where($courseid, $from, $to, ['type' => 'resource']);
+        [$where, $params] = engagement::where($courseid, $from, $to, ['type' => 'resource']
+            + ($userids === null ? [] : ['userids' => $userids]));
         $users = [];
-        $rs = $DB->get_recordset_sql("SELECT m.id, m.cmid, m.userid FROM {local_aibridge_metrics} m WHERE $where AND m.cmid > 0",
-            $params);
+        $rs = $DB->get_recordset_sql(
+            "SELECT m.id, m.cmid, m.userid FROM {local_aibridge_metrics} m WHERE $where AND m.cmid > 0",
+            $params
+        );
         foreach ($rs as $row) {
             $users[(int)$row->cmid][(int)$row->userid] = true;
         }

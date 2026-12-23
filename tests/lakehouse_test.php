@@ -34,7 +34,6 @@ use local_aibridge\lakehouse\parquet_writer;
  * @covers     \local_aibridge\lakehouse\archive_store
  */
 final class lakehouse_test extends \advanced_testcase {
-
     /**
      * The file has the Parquet magic at both ends and a footer of the stated length.
      */
@@ -64,14 +63,17 @@ final class lakehouse_test extends \advanced_testcase {
         set_config('exportenabled', 1, 'local_aibridge');
         set_config('purgelogstore', 1, 'local_aibridge');
         set_config('colddays', 30, 'local_aibridge');
+        $DB->delete_records('logstore_standard_log');
         $old = time() - 100 * DAYSECS;
         $base = ['eventname' => '\\core\\event\\course_viewed', 'component' => 'core', 'action' => 'viewed', 'target' => 'course',
             'objecttable' => null, 'objectid' => null, 'crud' => 'r', 'edulevel' => 2, 'contextid' => 1, 'contextlevel' => 50,
             'contextinstanceid' => 2, 'userid' => 5, 'courseid' => 2, 'relateduserid' => null, 'anonymous' => 0,
             'other' => json_encode(['query' => 'private search', 'count' => 3]), 'timecreated' => $old, 'origin' => 'web',
             'ip' => '10.1.2.3', 'realuserid' => null];
-        $DB->insert_records('logstore_standard_log', [$base, ['userid' => 6] + $base, ['timecreated' => time()] + $base]);
+        $DB->insert_records('logstore_standard_log', [$base, array_merge($base, ['userid' => 6]),
+            array_merge($base, ['timecreated' => time()])]);
         $sink = $this->redirectEvents();
+        $this->expectOutputRegex('/archived 2 log rows/');
         $stats = logstore_compactor::run();
         $this->assertSame(1, $stats['days']);
         $this->assertSame(2, $stats['rows']);
@@ -81,7 +83,7 @@ final class lakehouse_test extends \advanced_testcase {
         $file = archive_store::local_path($archive->location);
         $this->assertNotNull($file);
         $this->assertSame($archive->sha256, hash_file('sha256', $file));
-        $content = file_get_contents($file);
+        $content = $this->unpack(file_get_contents($file));
         $this->assertStringNotContainsString('10.1.2.3', $content);
         $this->assertStringNotContainsString('private search', $content);
         $this->assertStringContainsString(local\pseudonym::of(5), $content);
@@ -98,5 +100,21 @@ final class lakehouse_test extends \advanced_testcase {
     public function test_key_validation(): void {
         $this->expectException(\coding_exception::class);
         archive_store::local_path('../../config.php');
+    }
+
+    /**
+     * Content of a Parquet file with its compressed pages unpacked.
+     *
+     * @param string $raw
+     * @return string
+     */
+    private function unpack(string $raw): string {
+        $text = $raw;
+        $pos = 0;
+        while (($pos = strpos($raw, "\x1f\x8b\x08", $pos)) !== false) {
+            $text .= inflate_add(inflate_init(ZLIB_ENCODING_GZIP), substr($raw, $pos), ZLIB_SYNC_FLUSH);
+            $pos += 3;
+        }
+        return $text;
     }
 }

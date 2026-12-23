@@ -31,7 +31,6 @@ namespace local_aibridge\parser;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class json_repair {
-
     /**
      * Decodes, repairing if needed.
      *
@@ -66,7 +65,7 @@ final class json_repair {
      * @return string|null
      */
     private static function extract(string $text): ?string {
-        if (preg_match('/```(?:json)?\s*(.*?)```/is', $text, $m)) {
+        if (preg_match('/\x60{3}(?:json)?\s*(.*?)\x60{3}/is', $text, $m)) {
             $text = $m[1];
         }
         $start = strcspn($text, '{[');

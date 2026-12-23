@@ -34,7 +34,6 @@ use local_aibridge\local\config;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class archive_store {
-
     /**
      * Local archive root.
      *
@@ -149,11 +148,19 @@ final class archive_store {
      * @param int $time
      * @return array Headers.
      */
-    public static function sign(string $method, string $endpoint, string $path, string $body, string $contenttype,
-            int $time): array {
+    public static function sign(
+        string $method,
+        string $endpoint,
+        string $path,
+        string $body,
+        string $contenttype,
+        int $time
+    ): array {
         $region = config::str('s3region') ?: 'us-east-1';
-        $host = parse_url($endpoint, PHP_URL_HOST) . (parse_url($endpoint, PHP_URL_PORT) ? ':' . parse_url($endpoint,
-            PHP_URL_PORT) : '');
+        $host = parse_url($endpoint, PHP_URL_HOST) . (parse_url($endpoint, PHP_URL_PORT) ? ':' . parse_url(
+            $endpoint,
+            PHP_URL_PORT
+        ) : '');
         $amzdate = gmdate('Ymd\THis\Z', $time);
         $date = gmdate('Ymd', $time);
         $payloadhash = hash('sha256', $body);
@@ -168,8 +175,12 @@ final class archive_store {
         $canonical = implode("\n", [$method, $path, '', $canonicalheaders, $signed, $payloadhash]);
         $scope = "{$date}/{$region}/s3/aws4_request";
         $tosign = implode("\n", ['AWS4-HMAC-SHA256', $amzdate, $scope, hash('sha256', $canonical)]);
-        $key = hash_hmac('sha256', 'aws4_request', hash_hmac('sha256', 's3', hash_hmac('sha256', $region,
-            hash_hmac('sha256', $date, 'AWS4' . config::str('s3secret'), true), true), true), true);
+        $key = hash_hmac('sha256', 'aws4_request', hash_hmac('sha256', 's3', hash_hmac(
+            'sha256',
+            $region,
+            hash_hmac('sha256', $date, 'AWS4' . config::str('s3secret'), true),
+            true
+        ), true), true);
         $signature = hash_hmac('sha256', $tosign, $key);
         unset($headers['host']);
         $headers['Authorization'] = 'AWS4-HMAC-SHA256 Credential=' . config::str('s3key') . '/' . $scope .

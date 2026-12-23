@@ -34,7 +34,6 @@ use local_aibridge\local\config;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class anomaly_detector {
-
     /** @var int Baseline window in days. */
     public const BASELINE_DAYS = 28;
 
@@ -101,8 +100,13 @@ final class anomaly_detector {
         $from = $today - (self::BASELINE_DAYS + self::RECENT_DAYS) * DAYSECS;
         $daily = engagement::daily($courseid, $from, $today);
         $learners = array_flip(engagement::learners($courseid));
-        $open = $DB->get_records_select_menu('local_aibridge_alerts', "courseid = ? AND status IN ('open', 'drafted')",
-            [$courseid], '', 'userid, id');
+        $open = $DB->get_records_select_menu(
+            'local_aibridge_alerts',
+            "courseid = ? AND status IN ('open', 'drafted')",
+            [$courseid],
+            '',
+            'userid, id'
+        );
         $threshold = max(0.5, config::float('anomalyz'));
         $alpha = min(1.0, max(0.01, config::float('anomalyalpha')));
         $context = \context_course::instance($courseid);
@@ -116,8 +120,11 @@ final class anomaly_detector {
             for ($d = 0; $d < self::BASELINE_DAYS + self::RECENT_DAYS; $d++) {
                 $series[] = (int)($days[$d] ?? 0);
             }
-            $score = self::score(array_slice($series, 0, self::BASELINE_DAYS), array_slice($series, self::BASELINE_DAYS),
-                $alpha);
+            $score = self::score(
+                array_slice($series, 0, self::BASELINE_DAYS),
+                array_slice($series, self::BASELINE_DAYS),
+                $alpha
+            );
             if ($score['baseline'] < self::MIN_BASELINE) {
                 continue;
             }
@@ -144,8 +151,10 @@ final class anomaly_detector {
     public static function run_all(): array {
         global $DB;
         $since = time() - (self::BASELINE_DAYS + self::RECENT_DAYS) * DAYSECS;
-        $courses = $DB->get_fieldset_sql('SELECT DISTINCT courseid FROM {local_aibridge_metrics} WHERE hourstart >= ?',
-            [$since]);
+        $courses = $DB->get_fieldset_sql(
+            'SELECT DISTINCT courseid FROM {local_aibridge_metrics} WHERE hourstart >= ?',
+            [$since]
+        );
         $stats = ['courses' => 0, 'learners' => 0, 'alerts' => 0];
         foreach ($courses as $courseid) {
             if (!$DB->record_exists('course', ['id' => $courseid, 'visible' => 1])) {

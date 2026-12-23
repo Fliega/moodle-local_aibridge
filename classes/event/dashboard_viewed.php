@@ -27,7 +27,6 @@ namespace local_aibridge\event;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class dashboard_viewed extends base {
-
     /**
      * Init.
      *
@@ -53,7 +52,8 @@ class dashboard_viewed extends base {
      * @return string
      */
     public function get_description() {
-        return "{$this->who()} viewed the CoursePulse dashboard '{$this->other['view']}' of the course with id '{$this->courseid}'.";
+        return "{$this->who()} viewed the CoursePulse dashboard '{$this->other['view']}' of the course with id " .
+            "'{$this->courseid}'.";
     }
 
     /**

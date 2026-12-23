@@ -29,7 +29,6 @@ namespace local_aibridge\local;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class actor {
-
     /** @var int|null Person a background job acts for, see {@see self::run_as()}. */
     private static ?int $onbehalf = null;
 

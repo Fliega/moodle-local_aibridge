@@ -35,6 +35,18 @@ use local_aibridge\streaming\dispatcher;
  * @covers     \local_aibridge\privacy\erasure
  */
 final class pipeline_test extends \advanced_testcase {
+    /**
+     * Starts with an empty outbox: installing the test site already recorded events.
+     */
+    protected function setUp(): void {
+        global $DB;
+        parent::setUp();
+        $this->resetAfterTest();
+        // The capturing observer is external, so it only runs after a commit.
+        $this->preventResetByRollback();
+        event_observer::flush();
+        $DB->delete_records('local_aibridge_outbox');
+    }
 
     /**
      * Restores the storage driver.
@@ -99,26 +111,32 @@ final class pipeline_test extends \advanced_testcase {
         global $DB;
         $this->resetAfterTest();
         set_config('maxretries', 2, 'local_aibridge');
+        $this->expectOutputRegex('/delivery failed/');
         $driver = new class implements driver {
             /** @var bool Whether writes fail. */
             public bool $fail = true;
             /** @var array Written events. */
             public array $written = [];
+            #[\Override]
             public function name(): string {
                 return 'test';
             }
+            #[\Override]
             public function available(): array {
                 return ['ok' => true, 'message' => ''];
             }
+            #[\Override]
             public function write(array $events): void {
                 if ($this->fail) {
                     throw new \moodle_exception('errorstorage', 'local_aibridge', '', 'down');
                 }
                 $this->written = array_merge($this->written, $events);
             }
+            #[\Override]
             public function erase(string $pseudonym): int {
                 return 0;
             }
+            #[\Override]
             public function ensure_schema(): void {
             }
         };
@@ -148,7 +166,12 @@ final class pipeline_test extends \advanced_testcase {
         dispatcher::run($now + 500);
         $this->assertSame(0, $DB->count_records_select('local_aibridge_outbox', "status <> 'sent'"));
         $this->assertNotEmpty($driver->written);
-        $this->assertSame(32, strlen($driver->written[0]['actor']), 'Stores receive pseudonyms, never user ids.');
+        // Events without a person, such as creating the course, are written for "system".
+        $actors = array_diff(array_column($driver->written, 'actor'), ['system']);
+        $this->assertNotEmpty($actors);
+        foreach ($actors as $actor) {
+            $this->assertSame(32, strlen($actor), 'Stores receive pseudonyms, never user ids.');
+        }
     }
 
     /**

@@ -34,7 +34,6 @@ use local_aibridge\local\pseudonym;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class erasure {
-
     /**
      * Erases a user.
      *
@@ -52,6 +51,7 @@ final class erasure {
         $select = 'userid = ? OR relateduserid = ?';
         $rows += $DB->count_records_select('local_aibridge_outbox', $select, [$userid, $userid]);
         $DB->delete_records_select('local_aibridge_outbox', $select, [$userid, $userid]);
+        $rows += self::forget_drafts($DB->get_fieldset_select('local_aibridge_alerts', 'id', 'userid = ?', [$userid]));
         $rows += $DB->count_records('local_aibridge_alerts', ['userid' => $userid]);
         $DB->delete_records('local_aibridge_alerts', ['userid' => $userid]);
         $rows += $DB->count_records('local_aibridge_jobs', ['userid' => $userid]);
@@ -61,21 +61,57 @@ final class erasure {
         $DB->set_field('local_aibridge_audit', 'userid', 0, ['userid' => $userid]);
         $DB->set_field('local_aibridge_alerts', 'senderid', 0, ['senderid' => $userid]);
 
-        $tombstone = false;
-        $pseudonym = pseudonym::of($userid);
-        if (\local_aibridge\local\config::bool('pulseenabled') && $pseudonym !== '') {
-            $DB->insert_record('local_aibridge_outbox', (object)[
-                'eventname' => '\\local_aibridge\\tombstone', 'component' => 'local_aibridge', 'crud' => 'd', 'edulevel' => 0,
-                'priority' => 'tombstone', 'contextid' => \context_system::instance()->id, 'courseid' => 0, 'cmid' => 0,
-                'userid' => 0, 'relateduserid' => 0, 'objectid' => 0,
-                'payload' => json_encode(['pseudonym' => $pseudonym]), 'status' => 'retry', 'retries' => 0,
-                'lasterror' => null, 'nextattempt' => 0, 'timecreated' => time(), 'timesent' => 0,
-            ]);
-            $tombstone = true;
-        }
+        $tombstone = self::queue_tombstone($userid);
         \cache::make('local_aibridge', 'dashboards')->purge();
-        \local_aibridge\event\learner_data_erased::fire(\context_system::instance()->id, 0,
-            ['rows' => $rows, 'tombstone' => $tombstone ? 1 : 0], $userid);
+        \local_aibridge\event\learner_data_erased::fire(
+            \context_system::instance()->id,
+            0,
+            ['rows' => $rows, 'tombstone' => $tombstone ? 1 : 0],
+            $userid
+        );
         return $rows;
+    }
+
+    /**
+     * Asks external stores and Kafka consumers to forget a user.
+     *
+     * @param int $userid
+     * @return bool Whether a tombstone was queued.
+     */
+    public static function queue_tombstone(int $userid): bool {
+        global $DB;
+        $pseudonym = pseudonym::of($userid);
+        if (!\local_aibridge\local\config::bool('pulseenabled') || $pseudonym === '') {
+            return false;
+        }
+        $DB->insert_record('local_aibridge_outbox', (object)[
+            'eventname' => '\\local_aibridge\\tombstone', 'component' => 'local_aibridge', 'crud' => 'd', 'edulevel' => 0,
+            'priority' => 'tombstone', 'contextid' => \context_system::instance()->id, 'courseid' => 0, 'cmid' => 0,
+            'userid' => 0, 'relateduserid' => 0, 'objectid' => 0,
+            'payload' => json_encode(['pseudonym' => $pseudonym]), 'status' => 'retry', 'retries' => 0,
+            'lasterror' => null, 'nextattempt' => 0, 'timecreated' => time(), 'timesent' => 0,
+        ]);
+        return true;
+    }
+
+    /**
+     * Deletes the drafting jobs of alerts. They belong to the teacher, but their result names the learner.
+     *
+     * @param int[] $alertids
+     * @return int Deleted jobs.
+     */
+    public static function forget_drafts(array $alertids): int {
+        global $DB;
+        $count = 0;
+        foreach (array_chunk($alertids, 500) as $chunk) {
+            [$insql, $params] = $DB->get_in_or_equal(
+                array_map(static fn($id) => json_encode(['alertid' => (int)$id]), $chunk),
+                SQL_PARAMS_NAMED
+            );
+            $select = "purpose = 'nudge' AND " . $DB->sql_compare_text('request', 255) . " $insql";
+            $count += $DB->count_records_select('local_aibridge_jobs', $select, $params);
+            $DB->delete_records_select('local_aibridge_jobs', $select, $params);
+        }
+        return $count;
     }
 }

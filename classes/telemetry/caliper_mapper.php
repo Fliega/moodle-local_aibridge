@@ -29,7 +29,6 @@ use local_aibridge\local\pseudonym;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class caliper_mapper {
-
     /** @var string Caliper 1.2 JSON-LD context. */
     public const CONTEXT = 'http://purl.imsglobal.org/ctx/caliper/v1p2';
 

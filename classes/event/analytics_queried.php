@@ -27,7 +27,6 @@ namespace local_aibridge\event;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class analytics_queried extends base {
-
     /**
      * Init.
      *
@@ -53,7 +52,8 @@ class analytics_queried extends base {
      * @return string
      */
     public function get_description() {
-        return "{$this->who()} ran an analytics question for metric '{$this->other['metric']}' grouped by '{$this->other['groupby']}'.";
+        return "{$this->who()} ran an analytics question for metric '{$this->other['metric']}' grouped by " .
+            "'{$this->other['groupby']}'.";
     }
 
     /**

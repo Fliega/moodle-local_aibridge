@@ -34,7 +34,6 @@ namespace local_aibridge\lakehouse;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class parquet_writer {
-
     /** @var string 64-bit integer column. */
     public const INT64 = 'int64';
 
@@ -79,8 +78,15 @@ final class parquet_writer {
      * @param int $codec {@see self::CODEC_NONE} or {@see self::CODEC_GZIP}.
      * @param int $rowgroupsize Rows per row group.
      */
-    public function __construct($stream, private array $schema, private int $codec = self::CODEC_GZIP,
-            private int $rowgroupsize = 50000) {
+    public function __construct(
+        $stream,
+        /** @var array Columns of the file. */
+        private array $schema,
+        /** @var int Compression. */
+        private int $codec = self::CODEC_GZIP,
+        /** @var int Rows per row group. */
+        private int $rowgroupsize = 50000
+    ) {
         foreach ($schema as $name => $column) {
             if (!isset(self::PHYSICAL[$column['type'] ?? '']) || !preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', (string)$name)) {
                 throw new \coding_exception('Invalid Parquet column ' . $name);
@@ -152,7 +158,7 @@ final class parquet_writer {
         foreach ($this->schema as $name => $column) {
             $values = array_column($this->buffer, $name);
             if (count($values) !== $count) {
-                // array_column skips missing keys; fill them as nulls in order.
+                // The function array_column skips missing keys; fill them as nulls in order.
                 $values = array_map(static fn($row) => $row[$name] ?? null, $this->buffer);
             }
             [$chunk, $size] = $this->write_column((string)$name, $column, $values);

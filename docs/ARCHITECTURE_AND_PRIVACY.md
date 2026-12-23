@@ -81,7 +81,7 @@ One row per course, learner, activity, activity type and hour, with event and wr
 | No small groups in reports | Cells, rows and stages describing fewer than k learners (default 5) are suppressed |
 | No exact counts if wanted | Laplace noise with the configured epsilon on heatmap counts |
 | No raw SQL from the model | NL questions become a JSON spec; unknown keys, metrics, groupings or filters reject the whole spec; queries only touch the cubes of courses the user may see; there is no grouping by person |
-| Right to erasure | `user_deleted` observer: cubes, outbox rows, alerts and jobs deleted; audit rows anonymised; tombstone queued for Kafka or the store |
+| Right to erasure | `user_deleted` observer and data requests: cubes, outbox rows, alerts and jobs deleted; audit rows anonymised; tombstone queued for Kafka or the store |
 | Data minimisation in archives | Parquet archives keep ids of objects and contexts but replace people by pseudonyms and drop IP addresses and free text |
 | Retention | Configurable for outbox, cubes, cache, audit and archives; alerts after 180 days; finished jobs after 7 days |
 | Accountability | Events for every AI call, saved draft, alert, message, dashboard and report view, archive, purge, dead-letter action and erasure |
@@ -93,6 +93,8 @@ Pseudonymous data is still personal data under GDPR and the Swiss FADP. Keep the
 - Engagement analytics and alerts usually rest on the institution's public task or legitimate interest in supporting learners. Inform learners in the privacy notice and consider a data protection impact assessment.
 - AI drafts for teachers process course material, not learner data, unless the source is a forum or assignment; the scrubber still applies.
 - Learners can request their data through Moodle's data requests; the privacy provider exports cubes, alerts, check-in messages, jobs and AI calls.
+
+The tutor works with the text the learner can open: no assignment text before it is shown, no hidden or unfinished rubric, and only completed lesson pages.
 
 ## 4. Parquet archive schema
 

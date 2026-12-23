@@ -27,7 +27,6 @@ namespace local_aibridge\client;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class response {
-
     /**
      * Constructor.
      *

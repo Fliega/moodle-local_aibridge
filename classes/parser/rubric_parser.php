@@ -31,7 +31,6 @@ namespace local_aibridge\parser;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class rubric_parser {
-
     /** @var int Upper limit of criteria, to keep a runaway model from flooding the editor. */
     public const MAX_CRITERIA = 20;
 
@@ -62,7 +61,7 @@ final class rubric_parser {
             $levels = [];
             foreach ((array)($raw['levels'] ?? $raw['scale'] ?? []) as $key => $level) {
                 if (!is_array($level)) {
-                    // {"0": "Missing", "2": "Partly"}.
+                    // Levels as pairs of score and definition.
                     $level = ['definition' => (string)$level, 'score' => $key];
                     $repaired = true;
                 }

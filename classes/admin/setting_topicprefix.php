@@ -27,7 +27,6 @@ namespace local_aibridge\admin;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class setting_topicprefix extends \admin_setting_configtext {
-
     /**
      * Constructor.
      *

@@ -37,7 +37,6 @@ use local_aibridge\privacy\scrubber;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class router {
-
     /** @var string[] Backends an admin can choose. */
     public const BACKENDS = ['mock', 'openai', 'core_ai'];
 
@@ -116,7 +115,7 @@ final class router {
      *
      * @param request $request
      * @param array $options scrubcontext (\context|null), people (extra people to scrub), secrets (text a tutor
-     *                       must not reveal), nocache (bool).
+     *                       must not reveal), nocache (bool), verbatim (bool, answers repeat names as typed).
      * @return array{text: string, raw: string, auditid: int, provider: string, model: string, cached: bool,
      *               status: string, redactions: int}
      * @throws \moodle_exception When AI is off, the rate limit is reached or every backend failed.
@@ -130,7 +129,11 @@ final class router {
 
         $scrubber = null;
         if (config::bool('scrubber')) {
-            $scrubber = new scrubber($options['scrubcontext'] ?? null, $options['people'] ?? []);
+            $scrubber = new scrubber(
+                $options['scrubcontext'] ?? null,
+                $options['people'] ?? [],
+                !empty($options['verbatim'])
+            );
             foreach ($request->messages as &$message) {
                 $message['content'] = $scrubber->scrub((string)$message['content']);
             }
@@ -151,8 +154,12 @@ final class router {
             $hit = semantic_cache::get($hash);
             if ($hit === null) {
                 $vector = self::embedding($backend, $prompt);
-                $near = $vector ? semantic_cache::nearest($request->contextid, $request->purpose, $backend . ':' . $model,
-                    $vector) : null;
+                $near = $vector ? semantic_cache::nearest(
+                    $request->contextid,
+                    $request->purpose,
+                    $backend . ':' . $model,
+                    $vector
+                ) : null;
                 $hit = $near['response'] ?? null;
             }
             if ($hit !== null) {
@@ -164,8 +171,15 @@ final class router {
         if (!$response) {
             $response = self::complete_with_fallback($request, $backend, $model);
             if ($usecache) {
-                semantic_cache::put($hash, $request->contextid, $request->purpose, $backend . ':' . $model, $prompt,
-                    $response->text, $vector);
+                semantic_cache::put(
+                    $hash,
+                    $request->contextid,
+                    $request->purpose,
+                    $backend . ':' . $model,
+                    $prompt,
+                    $response->text,
+                    $vector
+                );
             }
         }
 
@@ -205,7 +219,6 @@ final class router {
      */
     private static function complete_with_fallback(request $request, string $backend, string $model): response {
         $fallback = config::str('fallbackbackend');
-        $errors = [];
         foreach (array_unique(array_filter([$backend, $fallback])) as $name) {
             try {
                 $client = self::client($name);
@@ -219,13 +232,13 @@ final class router {
                 }
                 return $response;
             } catch (\Exception $e) {
-                $errors[] = $name . ': ' . http::sanitise($e->getMessage());
                 debugging('local_aibridge backend ' . $name . ' failed: ' . http::sanitise($e->getMessage()), DEBUG_DEVELOPER);
             }
         }
         audit::record(['contextid' => $request->contextid, 'purpose' => $request->purpose, 'mode' => $request->mode,
             'provider' => $backend, 'model' => $model, 'prompthash' => '', 'status' => 'failed']);
-        throw new \moodle_exception('errorbackend', 'local_aibridge', '', implode('; ', $errors));
+        // Learners see this text, so it names no servers. The operations page shows administrators the backend's state.
+        throw new \moodle_exception('errorbackend', 'local_aibridge');
     }
 
     /**

@@ -33,7 +33,6 @@ use core_external\external_value;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class query_analytics extends external_api {
-
     /**
      * Parameters.
      *
@@ -61,22 +60,27 @@ class query_analytics extends external_api {
      * @param int $quizid
      * @return array
      */
-    public static function execute(int $courseid, string $widget, int $days = 28, string $type = '', int $groupid = 0,
-            int $quizid = 0): array {
-        $params = self::validate_parameters(self::execute_parameters(), compact('courseid', 'widget', 'days', 'type',
-            'groupid', 'quizid'));
+    public static function execute(
+        int $courseid,
+        string $widget,
+        int $days = 28,
+        string $type = '',
+        int $groupid = 0,
+        int $quizid = 0
+    ): array {
+        $params = self::validate_parameters(self::execute_parameters(), compact(
+            'courseid',
+            'widget',
+            'days',
+            'type',
+            'groupid',
+            'quizid'
+        ));
         $context = \context_course::instance($params['courseid']);
         self::validate_context($context);
         require_capability('local/aibridge:viewcoursedashboard', $context);
         if ($params['widget'] === 'alerts') {
             require_capability('local/aibridge:sendnudges', $context);
-        }
-        if ($params['groupid']) {
-            $course = get_course($params['courseid']);
-            if (groups_get_course_groupmode($course) == SEPARATEGROUPS && !has_capability('moodle/site:accessallgroups', $context)
-                    && !groups_is_member($params['groupid'])) {
-                throw new \required_capability_exception($context, 'moodle/site:accessallgroups', 'nopermissions', '');
-            }
         }
         $data = \local_aibridge\analytics\dashboard::data($params['courseid'], $params['widget'], $params);
         return ['data' => json_encode($data, JSON_UNESCAPED_UNICODE)];

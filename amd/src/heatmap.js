@@ -35,40 +35,40 @@ import {el, fill, num} from 'local_aibridge/util';
  */
 export const render = (region, data, str) => {
     const days = (region.dataset.days || '').split(',').filter((d) => d !== '');
-    const table = el('table', {class: 'local-aibridge-heatmap-table'}, [
-        el('caption', {class: 'visually-hidden', text: str.heatmap}),
+    const table = el('table', {'class': 'local-aibridge-heatmap-table'}, [
+        el('caption', {'class': 'visually-hidden', text: str.heatmap}),
     ]);
-    const head = el('tr', {}, [el('th', {scope: 'col'}, [el('span', {class: 'visually-hidden', text: str.weekday})])]);
+    const head = el('tr', {}, [el('th', {scope: 'col'}, [el('span', {'class': 'visually-hidden', text: str.weekday})])]);
     for (let h = 0; h < 24; h++) {
         const hour = String(h).padStart(2, '0');
-        head.append(el('th', {scope: 'col', class: 'small text-body-secondary', text: h % 3 === 0 ? hour : ''},
-            [el('span', {class: 'visually-hidden', text: h % 3 === 0 ? '' : hour})]));
+        head.append(el('th', {scope: 'col', 'class': 'small text-body-secondary', text: h % 3 === 0 ? hour : ''},
+            [el('span', {'class': 'visually-hidden', text: h % 3 === 0 ? '' : hour})]));
     }
     table.append(el('thead', {}, [head]));
     const body = el('tbody');
     const max = Math.max(1, data.max || 0);
     for (let d = 0; d < 7; d++) {
-        const row = el('tr', {}, [el('th', {scope: 'row', class: 'small pe-2', text: days[d] || String(d)})]);
+        const row = el('tr', {}, [el('th', {scope: 'row', 'class': 'small pe-2', text: days[d] || String(d)})]);
         for (let h = 0; h < 24; h++) {
             const cell = (data.cells[d] || [])[h] || {events: 0, suppressed: false};
             const level = cell.suppressed ? 'x' : Math.min(5, Math.ceil((cell.events / max) * 5));
             const label = cell.suppressed ? str.suppressed : fill(str.heatmapcell, {
                 day: days[d] || '', hour: String(h).padStart(2, '0') + ':00', events: num(cell.events),
             });
-            row.append(el('td', {class: 'local-aibridge-heat local-aibridge-heat-' + level, title: label},
-                [el('span', {class: 'visually-hidden', text: label})]));
+            row.append(el('td', {'class': 'local-aibridge-heat local-aibridge-heat-' + level, title: label},
+                [el('span', {'class': 'visually-hidden', text: label})]));
         }
         body.append(row);
     }
     table.append(body);
-    const legend = el('div', {class: 'd-flex align-items-center gap-1 small text-body-secondary mt-2', 'aria-hidden': 'true'},
-        [el('span', {class: 'me-1', text: str.less})]);
+    const legend = el('div', {'class': 'd-flex align-items-center gap-1 small text-body-secondary mt-2', 'aria-hidden': 'true'},
+        [el('span', {'class': 'me-1', text: str.less})]);
     for (let i = 0; i <= 5; i++) {
-        legend.append(el('span', {class: 'local-aibridge-heat local-aibridge-heat-' + i + ' local-aibridge-heat-key'}));
+        legend.append(el('span', {'class': 'local-aibridge-heat local-aibridge-heat-' + i + ' local-aibridge-heat-key'}));
     }
-    legend.append(el('span', {class: 'ms-1', text: str.more}));
+    legend.append(el('span', {'class': 'ms-1', text: str.more}));
     if (data.suppressed) {
-        legend.append(el('span', {class: 'ms-3', text: fill(str.cellssuppressed, data.suppressed)}));
+        legend.append(el('span', {'class': 'ms-3', text: fill(str.cellssuppressed, data.suppressed)}));
     }
-    region.replaceChildren(el('div', {class: 'table-responsive'}, [table]), legend);
+    region.replaceChildren(el('div', {'class': 'table-responsive'}, [table]), legend);
 };

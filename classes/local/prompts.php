@@ -34,7 +34,6 @@ use local_aibridge\guardrails\modes;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class prompts {
-
     /** @var int Upper limit of source text in a prompt, in characters. Small models lose track beyond this. */
     public const MAX_SOURCE = 12000;
 
@@ -75,8 +74,15 @@ final class prompts {
             "<quiz><question type=\"multichoice\"><name><text>Short name</text></name><questiontext format=\"html\">" .
             "<text>Question?</text></questiontext><answer fraction=\"100\"><text>Right</text><feedback><text>Why" .
             "</text></feedback></answer><answer fraction=\"0\"><text>Wrong</text></answer></question></quiz>";
-        return new request('quiz_xml', [['role' => 'user', 'content' => $user]], request::TIER_LARGE, false, 3000, 0.3,
-            $contextid);
+        return new request(
+            'quiz_xml',
+            [['role' => 'user', 'content' => $user]],
+            request::TIER_LARGE,
+            false,
+            3000,
+            0.3,
+            $contextid
+        );
     }
 
     /**
@@ -108,8 +114,16 @@ final class prompts {
         $user = "TOPIC: {$topic}\n" . self::sources([$brief]) . "\n\nWrite a grading rubric for this assignment with three to " .
             "six criteria and three to five levels each, scored from 0 upward. Answer only with JSON: " .
             '{"criteria":[{"description":"...","levels":[{"definition":"...","score":0}]}]}';
-        return new request('rubric', [['role' => 'user', 'content' => $user]], request::TIER_LARGE, true, 2000, 0.2,
-            $contextid, modes::NONE);
+        return new request(
+            'rubric',
+            [['role' => 'user', 'content' => $user]],
+            request::TIER_LARGE,
+            true,
+            2000,
+            0.2,
+            $contextid,
+            modes::NONE
+        );
     }
 
     /**
@@ -127,8 +141,15 @@ final class prompts {
             "The WEAK options are almost never chosen, so they do not measure anything. Propose one replacement for " .
             "each, based on a typical misconception. It must be wrong, but plausible to a student who has not " .
             'mastered the concept. Answer only with JSON: {"distractors":[{"replaces":"...","text":"...","rationale":"..."}]}';
-        return new request('distractors', [['role' => 'user', 'content' => $user]], request::TIER_LARGE, true, 800, 0.4,
-            $contextid);
+        return new request(
+            'distractors',
+            [['role' => 'user', 'content' => $user]],
+            request::TIER_LARGE,
+            true,
+            800,
+            0.4,
+            $contextid
+        );
     }
 
     /**
@@ -161,8 +182,15 @@ final class prompts {
             "Allowed groupby: {$groups}. Answer only with JSON: " .
             '{"metric":"events","groupby":"course","window":{"days":28},"filters":{"activitytype":"quiz"},' .
             '"compare":"previous_window","order":"desc","limit":10}. Leave out keys you do not need.';
-        return new request('nl_query', [['role' => 'user', 'content' => $user]], request::TIER_FAST, true, 300, 0.0,
-            $contextid);
+        return new request(
+            'nl_query',
+            [['role' => 'user', 'content' => $user]],
+            request::TIER_FAST,
+            true,
+            300,
+            0.0,
+            $contextid
+        );
     }
 
     /**
@@ -176,8 +204,16 @@ final class prompts {
      */
     public static function tutor(string $question, array $sources, string $mode, int $contextid): request {
         $user = ($sources ? self::sources($sources) . "\n\n" : '') . "Learner: " . $question;
-        return new request($mode === modes::HINT ? 'hint' : 'tutor', [['role' => 'user', 'content' => $user]],
-            request::TIER_FAST, false, 400, 0.3, $contextid, $mode);
+        return new request(
+            $mode === modes::HINT ? 'hint' : 'tutor',
+            [['role' => 'user', 'content' => $user]],
+            request::TIER_FAST,
+            false,
+            400,
+            0.3,
+            $contextid,
+            $mode
+        );
     }
 
     /**
@@ -189,7 +225,14 @@ final class prompts {
      */
     public static function summary(string $source, int $contextid): request {
         $user = self::sources([$source]) . "\n\nSummarise the source in at most five sentences for a student.";
-        return new request('summary', [['role' => 'user', 'content' => $user]], request::TIER_FAST, false, 400, 0.2,
-            $contextid);
+        return new request(
+            'summary',
+            [['role' => 'user', 'content' => $user]],
+            request::TIER_FAST,
+            false,
+            400,
+            0.2,
+            $contextid
+        );
     }
 }

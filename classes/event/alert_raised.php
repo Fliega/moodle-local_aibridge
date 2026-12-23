@@ -27,7 +27,6 @@ namespace local_aibridge\event;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class alert_raised extends base {
-
     /**
      * Init.
      *
@@ -54,7 +53,8 @@ class alert_raised extends base {
      * @return string
      */
     public function get_description() {
-        return "{$this->who()} raised a '{$this->other['tier']}' engagement alert for the user with id '{$this->relateduserid}' (z-score {$this->other['zscore']}). Alert id '{$this->objectid}'.";
+        return "{$this->who()} raised a '{$this->other['tier']}' engagement alert for the user with id '{$this->relateduserid}' " .
+            "(z-score {$this->other['zscore']}). Alert id '{$this->objectid}'.";
     }
 
     /**

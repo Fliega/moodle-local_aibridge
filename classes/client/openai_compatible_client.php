@@ -32,9 +32,11 @@ use local_aibridge\local\config;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class openai_compatible_client implements client_interface {
-
     /** @var string Base URL without the /v1 suffix. */
     private string $base;
+
+    /** @var string Access key. */
+    private string $apikey;
 
     /**
      * Constructor.
@@ -42,7 +44,7 @@ class openai_compatible_client implements client_interface {
      * @param string|null $endpoint Defaults to the setting.
      * @param string|null $apikey Defaults to the setting.
      */
-    public function __construct(?string $endpoint = null, private ?string $apikey = null) {
+    public function __construct(?string $endpoint = null, ?string $apikey = null) {
         $base = rtrim($endpoint ?? config::str('endpoint'), '/');
         $this->base = preg_replace('~/v1$~', '', $base) ?? $base;
         $this->apikey = $apikey ?? config::str('apikey');
@@ -90,9 +92,14 @@ class openai_compatible_client implements client_interface {
         if (!is_string($text)) {
             throw new \moodle_exception('errorhttp', 'local_aibridge', '', 'no completion in response');
         }
-        return new response($text, $this->name(), (string)($data['model'] ?? $model),
-            (int)($data['usage']['prompt_tokens'] ?? 0), (int)($data['usage']['completion_tokens'] ?? 0),
-            (int)round((microtime(true) - $start) * 1000));
+        return new response(
+            $text,
+            $this->name(),
+            (string)($data['model'] ?? $model),
+            (int)($data['usage']['prompt_tokens'] ?? 0),
+            (int)($data['usage']['completion_tokens'] ?? 0),
+            (int)round((microtime(true) - $start) * 1000)
+        );
     }
 
     /**
@@ -106,8 +113,11 @@ class openai_compatible_client implements client_interface {
         if ($model === '' || !$texts) {
             return null;
         }
-        $data = http::post_json($this->base . '/v1/embeddings', ['model' => $model, 'input' => array_values($texts)],
-            $this->headers());
+        $data = http::post_json(
+            $this->base . '/v1/embeddings',
+            ['model' => $model, 'input' => array_values($texts)],
+            $this->headers()
+        );
         $vectors = [];
         foreach ($data['data'] ?? [] as $row) {
             $vectors[(int)($row['index'] ?? count($vectors))] = array_map('floatval', $row['embedding'] ?? []);

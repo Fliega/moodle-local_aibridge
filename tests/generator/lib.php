@@ -23,7 +23,6 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class local_aibridge_generator extends component_generator_base {
-
     /**
      * Adds hourly activity for a learner.
      *

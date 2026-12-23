@@ -32,7 +32,6 @@ namespace local_aibridge\parser;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class moodle_xml_parser {
-
     /** @var string[] Question types this parser writes. */
     public const TYPES = ['multichoice', 'truefalse', 'shortanswer', 'essay'];
 
@@ -79,7 +78,7 @@ final class moodle_xml_parser {
      * @return string|null
      */
     private static function extract(string $text, bool &$repaired): ?string {
-        if (preg_match('/```(?:xml)?\s*(.*?)```/is', $text, $m)) {
+        if (preg_match('/\x60{3}(?:xml)?\s*(.*?)\x60{3}/is', $text, $m)) {
             $text = $m[1];
             $repaired = true;
         }
@@ -217,7 +216,8 @@ final class moodle_xml_parser {
             $text = is_array($option) ? (string)($option['text'] ?? '') : (string)$option;
             $fraction = is_array($option) && isset($option['fraction']) ? (float)$option['fraction']
                 : ((is_array($option) && !empty($option['correct'])) || $text === $correct || $key === $correct ? 100.0 : 0.0);
-            $answers[] = ['text' => $text, 'fraction' => $fraction, 'feedback' => is_array($option) ? (string)($option['feedback'] ?? '') : ''];
+            $feedback = is_array($option) ? (string)($option['feedback'] ?? '') : '';
+            $answers[] = ['text' => $text, 'fraction' => $fraction, 'feedback' => $feedback];
         }
         return [
             'type' => strtolower((string)($raw['type'] ?? 'multichoice')),
@@ -247,7 +247,7 @@ final class moodle_xml_parser {
         switch ($q['type']) {
             case 'multichoice':
                 $seen = [];
-                $q['answers'] = array_values(array_filter($q['answers'], static function($a) use (&$seen) {
+                $q['answers'] = array_values(array_filter($q['answers'], static function ($a) use (&$seen) {
                     $key = \core_text::strtolower(trim($a['text']));
                     if (isset($seen[$key])) {
                         return false;
@@ -317,7 +317,8 @@ final class moodle_xml_parser {
                 '    <generalfeedback format="html"><text>' . $cdata(self::html($q['generalfeedback'])) .
                 "</text></generalfeedback>\n    <defaultgrade>1</defaultgrade>\n";
             if ($q['type'] === 'multichoice') {
-                $xml .= '    <single>' . ($q['single'] ? 'true' : 'false') . "</single>\n    <shuffleanswers>true</shuffleanswers>\n" .
+                $xml .= '    <single>' . ($q['single'] ? 'true' : 'false') . "</single>\n" .
+                    "    <shuffleanswers>true</shuffleanswers>\n" .
                     "    <answernumbering>abc</answernumbering>\n";
             }
             if ($q['type'] === 'essay') {

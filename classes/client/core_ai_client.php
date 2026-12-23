@@ -31,7 +31,6 @@ namespace local_aibridge\client;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class core_ai_client implements client_interface {
-
     /**
      * Name.
      *
@@ -55,15 +54,24 @@ class core_ai_client implements client_interface {
             $prompt .= "\n\nAnswer with one JSON object only, without explanations.";
         }
         $start = microtime(true);
-        $action = new \core_ai\aiactions\generate_text($request->contextid ?: \context_system::instance()->id,
-            (int)$USER->id, $prompt);
+        $action = new \core_ai\aiactions\generate_text(
+            $request->contextid ?: \context_system::instance()->id,
+            (int)$USER->id,
+            $prompt
+        );
         $result = \core\di::get(\core_ai\manager::class)->process_action($action);
         if (!$result->get_success()) {
             throw new \moodle_exception('errorcoreai', 'local_aibridge', '', $result->get_errormessage());
         }
         $data = $result->get_response_data();
-        return new response((string)($data['generatedcontent'] ?? ''), $this->name(), (string)($data['model'] ?? 'core_ai'),
-            (int)($data['prompttokens'] ?? 0), (int)($data['completiontokens'] ?? 0), (int)round((microtime(true) - $start) * 1000));
+        return new response(
+            (string)($data['generatedcontent'] ?? ''),
+            $this->name(),
+            (string)($data['model'] ?? 'core_ai'),
+            (int)($data['prompttokens'] ?? 0),
+            (int)($data['completiontokens'] ?? 0),
+            (int)round((microtime(true) - $start) * 1000)
+        );
     }
 
     /**
@@ -83,6 +91,7 @@ class core_ai_client implements client_interface {
      */
     public function health(): array {
         $available = \core\di::get(\core_ai\manager::class)->is_action_available(\core_ai\aiactions\generate_text::class);
-        return ['ok' => $available, 'message' => get_string($available ? 'health_coreai_ok' : 'health_coreai_none', 'local_aibridge')];
+        $message = get_string($available ? 'health_coreai_ok' : 'health_coreai_none', 'local_aibridge');
+        return ['ok' => $available, 'message' => $message];
     }
 }

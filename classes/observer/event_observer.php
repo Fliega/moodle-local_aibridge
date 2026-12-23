@@ -36,7 +36,6 @@ use local_aibridge\local\config;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class event_observer {
-
     /** @var string[] Events that go to the critical topic: they must arrive, in order, with replication 3. */
     public const CRITICAL = [
         '\\mod_quiz\\event\\attempt_submitted',
@@ -75,7 +74,8 @@ final class event_observer {
             return;
         }
         $components = config::lines('capturecomponents');
-        if ($components && !in_array($data['component'], $components, true) && !in_array($data['eventname'], self::CRITICAL, true)) {
+        $critical = in_array($data['eventname'], self::CRITICAL, true);
+        if ($components && !$critical && !in_array($data['component'], $components, true)) {
             return;
         }
         self::$buffer[] = [

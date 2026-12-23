@@ -27,7 +27,6 @@ namespace local_aibridge\event;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class events_deadlettered extends base {
-
     /**
      * Init.
      *
@@ -53,7 +52,8 @@ class events_deadlettered extends base {
      * @return string
      */
     public function get_description() {
-        return "{$this->who()} moved {$this->other['count']} event(s) to the dead-letter queue after {$this->other['retries']} failed deliveries.";
+        return "{$this->who()} moved {$this->other['count']} event(s) to the dead-letter queue after {$this->other['retries']} " .
+            "failed deliveries.";
     }
 
     /**

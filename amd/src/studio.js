@@ -59,7 +59,7 @@ export const init = async(courseid) => {
             text: request.elements.text.value, topic: request.elements.topic.value,
             count: parseInt(request.elements.count.value, 10) || 5};
         if (!args.cmid && args.text.trim() === '') {
-            status.replaceChildren(el('div', {class: 'alert alert-warning mb-0', text: str.nosource}));
+            status.replaceChildren(el('div', {'class': 'alert alert-warning mb-0', text: str.nosource}));
             request.elements.text.focus();
             return;
         }
@@ -129,20 +129,20 @@ export const init = async(courseid) => {
         preview.replaceChildren();
         if (isquiz) {
             draft.value = kind === 'gift' ? result.gift : result.xml;
-            preview.append(el('p', {class: 'mb-1', text: fill(str.questionsfound, (result.questions || []).length)}),
-                el('ol', {class: 'small'}, (result.questions || []).map((q) => el('li', {text: q.name}))));
+            preview.append(el('p', {'class': 'mb-1', text: fill(str.questionsfound, (result.questions || []).length)}),
+                el('ol', {'class': 'small'}, (result.questions || []).map((q) => el('li', {text: q.name}))));
         } else if (isrubric) {
             draft.value = JSON.stringify({criteria: result.criteria || []}, null, 2);
-            preview.append(el('p', {class: 'mb-1', text: fill(str.criteriafound, (result.criteria || []).length)}),
-                el('ul', {class: 'small'}, (result.criteria || []).map((c) => el('li', {text: c.description}))));
+            preview.append(el('p', {'class': 'mb-1', text: fill(str.criteriafound, (result.criteria || []).length)}),
+                el('ul', {'class': 'small'}, (result.criteria || []).map((c) => el('li', {text: c.description}))));
         } else {
             draft.value = result.summary || '';
         }
         if (result.errors && result.errors.length) {
-            preview.append(el('div', {class: 'alert alert-warning small', text: fill(str.problemsfound, result.errors.length) +
+            preview.append(el('div', {'class': 'alert alert-warning small', text: fill(str.problemsfound, result.errors.length) +
                 ' ' + result.errors.join('; ')}));
         }
-        status.replaceChildren(notes.length ? el('p', {class: 'small text-body-secondary', text: notes.join(' ')}) : empty(''));
+        status.replaceChildren(notes.length ? el('p', {'class': 'small text-body-secondary', text: notes.join(' ')}) : empty(''));
         save.hidden = false;
         draft.focus();
     };
@@ -154,7 +154,7 @@ export const init = async(courseid) => {
  * @param {string} label
  * @returns {HTMLElement}
  */
-const spinner = (label) => el('div', {class: 'd-flex align-items-center gap-2'}, [
-    el('div', {class: 'spinner-border spinner-border-sm', role: 'status', 'aria-hidden': 'true'}),
+const spinner = (label) => el('div', {'class': 'd-flex align-items-center gap-2'}, [
+    el('div', {'class': 'spinner-border spinner-border-sm', role: 'status', 'aria-hidden': 'true'}),
     el('span', {text: label}),
 ]);

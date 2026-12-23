@@ -24,6 +24,7 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+
 import Notification from 'core/notification';
 import Pending from 'core/pending';
 import {el, empty, fill, num, percent, call, strings} from 'local_aibridge/util';
@@ -72,12 +73,12 @@ export const init = async(form, output, contextid) => {
  * @param {Object} str
  */
 const show = (output, result, str) => {
-    const spec = el('details', {class: 'small mt-2'}, [
+    const spec = el('details', {'class': 'small mt-2'}, [
         el('summary', {text: str.querythatran}),
-        el('pre', {class: 'mb-0 p-2 bg-body-tertiary rounded', text: JSON.stringify(JSON.parse(result.spec || '{}'), null, 2)}),
+        el('pre', {'class': 'mb-0 p-2 bg-body-tertiary rounded', text: JSON.stringify(JSON.parse(result.spec || '{}'), null, 2)}),
     ]);
     if (result.errors && result.errors.length) {
-        output.replaceChildren(el('div', {class: 'alert alert-warning', text: str.nlinvalid + ' ' + result.errors.join(', ')}),
+        output.replaceChildren(el('div', {'class': 'alert alert-warning', text: str.nlinvalid + ' ' + result.errors.join(', ')}),
             spec);
         return;
     }
@@ -89,20 +90,21 @@ const show = (output, result, str) => {
     }
     const compare = parsed.compare === 'previous_window';
     const head = [str.group, str.value].concat(compare ? [str.previous, str.change] : []);
-    const table = el('table', {class: 'table table-sm mb-0'}, [
-        el('thead', {}, [el('tr', {}, head.map((h, i) => el('th', {scope: 'col', class: i ? 'text-end' : '', text: h})))]),
+    const table = el('table', {'class': 'table table-sm mb-0'}, [
+        el('thead', {}, [el('tr', {}, head.map((h, i) => el('th', {scope: 'col', 'class': i ? 'text-end' : '', text: h})))]),
         el('tbody', {}, rows.map((row) => el('tr', {}, [
             el('td', {text: row.label}),
-            el('td', {class: 'text-end', text: num(row.value, 1)}),
+            el('td', {'class': 'text-end', text: num(row.value, 1)}),
         ].concat(compare ? [
-            el('td', {class: 'text-end', text: num(row.previous, 1)}),
-            el('td', {class: 'text-end' + (row.change < 0 ? ' text-danger' : ''), text: percent(row.change)}),
+            el('td', {'class': 'text-end', text: num(row.previous, 1)}),
+            el('td', {'class': 'text-end' + (row.change < 0 ? ' text-danger' : ''), text: percent(row.change)}),
         ] : [])))),
     ]);
-    const children = [el('div', {class: 'table-responsive'}, [table])];
+    const children = [el('div', {'class': 'table-responsive'}, [table])];
     if (result.suppressed) {
-        children.push(el('p', {class: 'small text-body-secondary mt-1 mb-0', text: fill(str.groupssuppressed, result.suppressed)}));
+        const text = fill(str.groupssuppressed, result.suppressed);
+        children.push(el('p', {'class': 'small text-body-secondary mt-1 mb-0', text}));
     }
-    children.push(el('p', {class: 'small text-body-secondary mt-1 mb-0', text: str.aidisclosureshort}), spec);
+    children.push(el('p', {'class': 'small text-body-secondary mt-1 mb-0', text: str.aidisclosureshort}), spec);
     output.replaceChildren(...children);
 };

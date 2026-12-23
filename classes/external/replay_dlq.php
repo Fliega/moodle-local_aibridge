@@ -33,7 +33,6 @@ use core_external\external_value;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class replay_dlq extends external_api {
-
     /**
      * Parameters.
      *
@@ -41,8 +40,12 @@ class replay_dlq extends external_api {
      */
     public static function execute_parameters(): external_function_parameters {
         return new external_function_parameters([
-            'ids' => new external_multiple_structure(new external_value(PARAM_INT, 'Outbox id'), 'Rows, empty for all',
-                VALUE_DEFAULT, []),
+            'ids' => new external_multiple_structure(
+                new external_value(PARAM_INT, 'Outbox id'),
+                'Rows, empty for all',
+                VALUE_DEFAULT,
+                []
+            ),
             'action' => new external_value(PARAM_ALPHA, 'replay or discard', VALUE_DEFAULT, 'replay'),
         ]);
     }

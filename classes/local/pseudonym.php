@@ -31,7 +31,6 @@ namespace local_aibridge\local;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class pseudonym {
-
     /**
      * Pseudonym of a user id; 0 (nobody, automatic) stays empty.
      *

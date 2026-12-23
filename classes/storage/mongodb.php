@@ -29,7 +29,6 @@ use local_aibridge\local\config;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class mongodb implements driver {
-
     /**
      * Name.
      *
@@ -101,7 +100,8 @@ class mongodb implements driver {
         $bulk = new $bulkclass(['ordered' => false]);
         $site = \local_aibridge\local\pseudonym::site();
         foreach ($events as $e) {
-            $bulk->update(['site' => $site, 'eventid' => (int)$e['id']], ['$set' => ['time' => new $dateclass((int)$e['time'] * 1000),
+            $time = new $dateclass((int)$e['time'] * 1000);
+            $bulk->update(['site' => $site, 'eventid' => (int)$e['id']], ['$set' => ['time' => $time,
                 'actor' => $e['actor'], 'verb' => $e['verb'], 'object' => $e['object'], 'courseid' => (int)$e['courseid'],
                 'statement' => $e['statement']]], ['upsert' => true]);
         }

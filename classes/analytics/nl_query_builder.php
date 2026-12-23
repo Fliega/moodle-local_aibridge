@@ -34,7 +34,6 @@ use local_aibridge\privacy\k_anonymity;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class nl_query_builder {
-
     /** @var string[] Metrics and their SQL aggregate. */
     private const METRIC_SQL = [
         'events' => 'SUM(m.events)',
@@ -123,18 +122,19 @@ final class nl_query_builder {
      * @param array $spec From {@see self::validate()}.
      * @param int[] $courseids Courses the user may see; the query never leaves them.
      * @param int|null $now
+     * @param int[]|null $userids Only these learners, null for all learners of the courses.
      * @return array{rows: array, suppressed: int, spec: array}
      */
-    public static function run(array $spec, array $courseids, ?int $now = null): array {
+    public static function run(array $spec, array $courseids, ?int $now = null, ?array $userids = null): array {
         $now ??= time();
         if (!empty($spec['filters']['courseid'])) {
             $courseids = array_values(array_intersect($courseids, [(int)$spec['filters']['courseid']]));
         }
         $to = intdiv($now, HOURSECS) * HOURSECS + HOURSECS;
         $from = $to - $spec['window']['days'] * DAYSECS;
-        $rows = self::aggregate($spec, $courseids, $from, $to);
+        $rows = self::aggregate($spec, $courseids, $from, $to, $userids);
         if ($spec['compare'] === 'previous_window') {
-            $previous = self::aggregate($spec, $courseids, $from - ($to - $from), $from);
+            $previous = self::aggregate($spec, $courseids, $from - ($to - $from), $from, $userids);
             foreach ($rows as $key => &$row) {
                 $before = $previous[$key]['value'] ?? null;
                 $row['previous'] = $before;
@@ -159,9 +159,10 @@ final class nl_query_builder {
      * @param int[] $courseids
      * @param int $from
      * @param int $to
+     * @param int[]|null $userids
      * @return array<string, array>
      */
-    private static function aggregate(array $spec, array $courseids, int $from, int $to): array {
+    private static function aggregate(array $spec, array $courseids, int $from, int $to, ?array $userids): array {
         global $DB;
         if (!$courseids) {
             return [];
@@ -178,6 +179,11 @@ final class nl_query_builder {
         if (!empty($spec['filters']['cmid'])) {
             $where .= ' AND m.cmid = :cmid';
             $params['cmid'] = $spec['filters']['cmid'];
+        }
+        if ($userids !== null) {
+            [$usersql, $userparams] = $DB->get_in_or_equal($userids ?: [0], SQL_PARAMS_NAMED, 'u');
+            $where .= " AND m.userid $usersql";
+            $params += $userparams;
         }
         // Only learners: teachers' own clicks would distort every engagement figure.
         $where .= " AND EXISTS (SELECT 1 FROM {user_enrolments} ue JOIN {enrol} e ON e.id = ue.enrolid
@@ -238,7 +244,7 @@ final class nl_query_builder {
         }
         try {
             [$course, $cm] = get_course_and_cm_from_cmid($cmid);
-            return $cm->get_formatted_name();
+            return $cm->uservisible ? $cm->get_formatted_name() : (string)$cmid;
         } catch (\moodle_exception $e) {
             return (string)$cmid;
         }

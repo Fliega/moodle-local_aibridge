@@ -34,7 +34,6 @@ use local_aibridge\local\pseudonym;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class topic_manager {
-
     /** @var string[] Topic suffixes. */
     public const TOPICS = ['events_highfreq', 'events_critical', 'events_xapi', 'tombstones', 'dlq'];
 
