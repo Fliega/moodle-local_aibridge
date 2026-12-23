@@ -61,7 +61,7 @@ jobs:
             $1 == "##" && $2 == ver { found = 1; next }
             found && /^## / { exit }
             found { print }
-          ' CHANGES.md > dist/notes.md
+          ' CHANGELOG.md > dist/notes.md
           if [ ! -s dist/notes.md ]; then
             echo "Release $RELEASE." > dist/notes.md
           fi

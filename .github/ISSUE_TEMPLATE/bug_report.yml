@@ -1,0 +1,57 @@
+name: Bug report
+description: Report behaviour that differs from the documentation.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include personal data of learners or staff, passwords or tokens.
+        Security problems are [reported privately](https://github.com/Fliega/moodle-local_aibridge/security/advisories/new).
+  - type: textarea
+    id: what
+    attributes:
+      label: Description
+      description: What happened, and what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to ...
+        2. Select ...
+        3. See ...
+    validations:
+      required: true
+  - type: input
+    id: plugin
+    attributes:
+      label: Plugin version
+      description: Shown under Site administration > Plugins > Plugins overview.
+      placeholder: e.g. 1.0.1
+    validations:
+      required: true
+  - type: input
+    id: moodle
+    attributes:
+      label: Moodle version
+      placeholder: e.g. 5.3
+    validations:
+      required: true
+  - type: input
+    id: php
+    attributes:
+      label: PHP version and database
+      placeholder: e.g. PHP 8.3, PostgreSQL 17
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and theme
+      placeholder: e.g. Firefox 145, Boost
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error messages
+      description: With debugging set to DEVELOPER, paste the messages here.
+      render: text
