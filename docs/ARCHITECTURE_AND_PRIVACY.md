@@ -1,7 +1,7 @@
 <!-- Copyright 2026 Fliega (https://github.com/Fliega). GNU GPL v3 or later. -->
 # Architecture and privacy
 
-This document describes how data moves through `local_aibridge`, what is stored where, and which guarantees hold. It is written for data protection officers, system administrators and developers.
+This document describes how data moves through `local_aibridge`, what is stored where, and which protection measures apply. It is written for data protection officers, system administrators and developers.
 
 ## 1. AI requests
 
@@ -18,13 +18,13 @@ external function ──► jobs (ad hoc task, for drafts)        ask_tutor (syn
                                    4 cache: exact (MUC) then semantic (embeddings, cosine ≥ 0.92)
                                    5 model by tier: fast / large
                                    6 backend, then fallback backend
-                                   7 mode check on the output (answer leaks, missing citations)
+                                   7 mode check on the output (tutor question, hint length, citations)
                                    8 rehydrate tokens
                                    9 audit row + ai_content_generated event
 ```
 
-- **What the model sees.** The scrubbed prompt only. The scrubber knows the participants of the course (students and staff), their aliases (first name, last name, "Ms Müller"), e-mail addresses and ID numbers, plus configurable profile fields and regular expressions. Each person gets one token for the whole request, so the model can still refer to them consistently.
-- **What comes back.** Tokens in the answer are replaced inside Moodle. An alias comes back as the full name.
+- **What the model sees.** The scrubbed prompt only, as long as the setting *scrubber* is on. The scrubber knows the participants of the course (students and staff), their aliases (first name, last name, "Ms Müller"), e-mail addresses and ID numbers, plus configurable profile fields and regular expressions. Each person gets one token for the whole request, so the model can still refer to them consistently.
+- **What comes back.** Tokens in the answer are replaced inside Moodle. In answers for teachers, an alias comes back as the full name. In answers of the tutor, names come back as the learner typed them.
 - **Cache.** Only scrubbed prompts and answers are cached, keyed by purpose, mode, model, context and the normalised prompt. Personal drafts (check-in messages) are never cached.
 - **Network.** Requests go through `\core\http_client` with Moodle's blocked hosts and ports. Cloud metadata addresses are always blocked. Private model servers must be listed under Allowed hosts. Timeouts and an 8 MB response cap apply. Error messages are stripped of credentials before they are logged.
 
@@ -72,11 +72,11 @@ Moodle event ──► observer (buffer, one bulk insert at request end)
 
 One row per course, learner, activity, activity type and hour, with event and write counts, weekday and hour of day in the site's time zone. Dashboards read only these cubes and core grade, completion and quiz tables.
 
-## 3. Privacy guarantees
+## 3. Privacy measures
 
-| Guarantee | How |
+| Measure | How |
 |---|---|
-| No personal data in prompts | Scrubber before every call; tokens only |
+| Recognised personal data replaced in prompts | Scrubber before every call, if the setting is on (default). Names of people who are not enrolled in the course and phone numbers without an international prefix are not recognised; add patterns for them. In analytics questions in plain language, names are not replaced |
 | No ids outside Moodle | `pseudonym = HMAC-SHA256("user:" + id, site secret)`, 32 hex characters, in Kafka, stores and Parquet |
 | No small groups in reports | Cells, rows and stages describing fewer than k learners (default 5) are suppressed |
 | No exact counts if wanted | Laplace noise with the configured epsilon on heatmap counts |
