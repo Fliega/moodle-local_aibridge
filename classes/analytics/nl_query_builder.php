@@ -192,10 +192,12 @@ final class nl_query_builder {
                                  JOIN {role} r ON r.id = ra.roleid AND r.archetype = 'student'
                                 WHERE ue.userid = m.userid AND e.courseid = m.courseid)";
         $params['courselevel'] = CONTEXT_COURSE;
+        // A constant cannot be a GROUP BY term on every database. Without one, an empty window must still give no row.
+        $grouping = $spec['groupby'] === 'none' ? 'HAVING COUNT(DISTINCT m.userid) > 0' : "GROUP BY {$group}";
         $sql = "SELECT {$group} AS groupkey, {$metric} AS value, COUNT(DISTINCT m.userid) AS learners
                   FROM {local_aibridge_metrics} m
                  WHERE $where
-              GROUP BY {$group}";
+              {$grouping}";
         $k = config::int('mink');
         $out = [];
         foreach ($DB->get_records_sql($sql, $params) as $row) {

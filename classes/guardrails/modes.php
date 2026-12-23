@@ -104,8 +104,8 @@ final class modes {
             $secret = \core_text::strtolower(trim(strip_tags((string)$secret)));
             // Very short answers ("A", "5") appear in harmless text; only longer ones count as a leak.
             if (
-                \core_text::strlen($secret) >= 3 && str_contains($plain, $secret) &&
-                    in_array($mode, [self::SOCRATIC, self::HINT], true)
+                \core_text::strlen($secret) >= 3 && in_array($mode, [self::SOCRATIC, self::HINT], true) &&
+                    preg_match('/(?<![\p{L}\p{N}])' . preg_quote($secret, '/') . '(?![\p{L}\p{N}])/u', $plain)
             ) {
                 return ['ok' => false, 'text' => get_string('guardrailfallback', 'local_aibridge'), 'reason' => 'answerleak'];
             }
