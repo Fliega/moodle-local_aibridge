@@ -68,7 +68,9 @@ export const init = async(courseid) => {
         button.disabled = true;
         save.hidden = true;
         status.replaceChildren(spinner(str.queued));
+        // Only the request counts as pending: the draft itself comes from a background task.
         call('local_aibridge_generate_content', args)
+            .finally(() => pending.resolve())
             .then(({jobid}) => {
                 save.elements.jobid.value = jobid;
                 return wait(jobid, (state) => status.replaceChildren(spinner(str[state] || str.running)));
@@ -84,7 +86,6 @@ export const init = async(courseid) => {
             })
             .finally(() => {
                 button.disabled = false;
-                pending.resolve();
             });
     });
 

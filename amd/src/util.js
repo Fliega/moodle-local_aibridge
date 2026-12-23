@@ -83,7 +83,7 @@ export const svg = (tag, attrs = {}) => {
  * @param {Object} args
  * @returns {Promise<Object>}
  */
-export const call = (methodname, args) => Ajax.call([{methodname, args}])[0];
+export const call = (methodname, args) => Promise.resolve(Ajax.call([{methodname, args}])[0]);
 
 /**
  * Loads plugin strings into an object keyed by id.

@@ -1,4 +1,4 @@
-@local @local_aibridge @javascript
+@local @local_aibridge @javascript @accessibility
 Feature: CoursePulse course dashboard
   In order to see how my learners work
   As a teacher

@@ -10,10 +10,29 @@ Feature: CoursePulse operations for administrators
     Then I should see "Each line checks one part of the setup."
     And I should see "Dead-letter queue"
 
-  Scenario: Teachers cannot open the operations pages
+  Scenario: The operations page needs its own capability
     Given the following "users" exist:
       | username | firstname | lastname |
-      | teacher1 | Lena      | Weber    |
-    And I log in as "teacher1"
-    When I visit "/local/aibridge/lakehouse.php"
-    Then I should not see "Each line checks one part of the setup."
+      | lena     | Lena      | Weber    |
+      | jonas    | Jonas     | Keller   |
+    And the following "roles" exist:
+      | shortname | name            |
+      | viewer    | Settings viewer |
+      | operator  | Operator        |
+    And the following "role capabilities" exist:
+      | role     | moodle/site:configview | local/aibridge:managedlq |
+      | viewer   | allow                  |                          |
+      | operator | allow                  | allow                    |
+    And the following "system role assigns" exist:
+      | user  | role     |
+      | lena  | viewer   |
+      | jonas | operator |
+    When I log in as "jonas"
+    And I visit "/local/aibridge/lakehouse.php?view=health"
+    Then I should see "Each line checks one part of the setup."
+    And I visit "/admin/search.php"
+    And "a[href*='/local/aibridge/lakehouse.php']" "css_element" should exist
+    And I log out
+    And I log in as "lena"
+    And I visit "/admin/search.php"
+    And "a[href*='/local/aibridge/lakehouse.php']" "css_element" should not exist
