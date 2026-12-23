@@ -34,7 +34,6 @@ use local_aibridge\parser\rubric_parser;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class studio {
-
     /**
      * Imports reviewed questions into the course's default question bank.
      *
@@ -85,8 +84,11 @@ final class studio {
         $imported = $ok ? count($importer->questionids) : 0;
         if ($auditid && $imported) {
             $ratio = audit::saved($auditid, $draft, $text);
-            \local_aibridge\event\ai_draft_saved::fire(\context_course::instance($course->id)->id, $auditid,
-                ['purpose' => $format === 'gift' ? 'gift' : 'quiz_xml', 'items' => $imported, 'editratio' => $ratio]);
+            \local_aibridge\event\ai_draft_saved::fire(
+                \context_course::instance($course->id)->id,
+                $auditid,
+                ['purpose' => $format === 'gift' ? 'gift' : 'quiz_xml', 'items' => $imported, 'editratio' => $ratio]
+            );
         }
         $url = new \moodle_url('/question/edit.php', ['cmid' => $cm->id, 'cat' => $category->id . ',' . $category->contextid]);
         return ['imported' => $imported, 'errors' => $parsed['errors'], 'categoryurl' => $url->out(false)];
@@ -134,8 +136,11 @@ final class studio {
         $controller->update_definition($definition);
         if ($auditid) {
             $ratio = audit::saved($auditid, $draft, $json);
-            \local_aibridge\event\ai_draft_saved::fire($context->id, $auditid,
-                ['purpose' => 'rubric', 'items' => count($parsed['criteria']), 'editratio' => $ratio]);
+            \local_aibridge\event\ai_draft_saved::fire(
+                $context->id,
+                $auditid,
+                ['purpose' => 'rubric', 'items' => count($parsed['criteria']), 'editratio' => $ratio]
+            );
         }
         return new \moodle_url('/grade/grading/form/rubric/edit.php', ['areaid' => $manager->get_areaid()]);
     }

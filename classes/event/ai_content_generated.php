@@ -27,7 +27,6 @@ namespace local_aibridge\event;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class ai_content_generated extends base {
-
     /**
      * Init.
      *
@@ -54,7 +53,9 @@ class ai_content_generated extends base {
      * @return string
      */
     public function get_description() {
-        return "{$this->who()} asked the AI backend for '{$this->other['purpose']}' (mode '{$this->other['mode']}', provider '{$this->other['provider']}', cached {$this->other['cached']}, status '{$this->other['status']}'). Audit id '{$this->objectid}'.";
+        return "{$this->who()} asked the AI backend for '{$this->other['purpose']}' (mode '{$this->other['mode']}', provider " .
+            "'{$this->other['provider']}', cached {$this->other['cached']}, status '{$this->other['status']}'). Audit id " .
+            "'{$this->objectid}'.";
     }
 
     /**

@@ -27,7 +27,6 @@ namespace local_aibridge\event;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class nudge_sent extends base {
-
     /**
      * Init.
      *
@@ -54,7 +53,8 @@ class nudge_sent extends base {
      * @return string
      */
     public function get_description() {
-        return "{$this->who()} sent a check-in message to the user with id '{$this->relateduserid}' (alert id '{$this->objectid}').";
+        return "{$this->who()} sent a check-in message to the user with id '{$this->relateduserid}' (alert id " .
+            "'{$this->objectid}').";
     }
 
     /**

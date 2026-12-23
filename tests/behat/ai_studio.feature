@@ -1,4 +1,4 @@
-@local @local_aibridge @javascript
+@local @local_aibridge @javascript @accessibility
 Feature: AI studio drafts with the built-in mock backend
   In order to prepare quiz questions faster
   As a teacher

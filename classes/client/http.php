@@ -29,7 +29,6 @@ use local_aibridge\local\config;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class http {
-
     /** @var int Largest response accepted, 8 MB. */
     private const MAX_BYTES = 8388608;
 
@@ -44,7 +43,13 @@ final class http {
      * @return array{status: int, body: string}
      * @throws \moodle_exception On blocked URLs or transport errors. Messages never contain credentials.
      */
-    public static function send(string $method, string $url, array $headers = [], ?string $body = null, ?int $timeout = null): array {
+    public static function send(
+        string $method,
+        string $url,
+        array $headers = [],
+        ?string $body = null,
+        ?int $timeout = null
+    ): array {
         $allowlisted = url_guard::check($url);
         // Moodle's security middleware reads its settings when the client is built, so the allowlist decision is
         // passed to the constructor; hosts not on the list keep the full core block list.
@@ -80,8 +85,12 @@ final class http {
     public static function post_json(string $url, array $payload, array $headers = []): array {
         $answer = self::send('POST', $url, ['Content-Type' => 'application/json'] + $headers, json_encode($payload));
         if ($answer['status'] < 200 || $answer['status'] >= 300) {
-            throw new \moodle_exception('errorhttp', 'local_aibridge', '',
-                'HTTP ' . $answer['status'] . ': ' . self::sanitise(\core_text::substr($answer['body'], 0, 200)));
+            throw new \moodle_exception(
+                'errorhttp',
+                'local_aibridge',
+                '',
+                'HTTP ' . $answer['status'] . ': ' . self::sanitise(\core_text::substr($answer['body'], 0, 200))
+            );
         }
         $data = json_decode($answer['body'], true);
         if (!is_array($data)) {

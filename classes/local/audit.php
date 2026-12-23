@@ -30,7 +30,6 @@ namespace local_aibridge\local;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class audit {
-
     /**
      * Records a model call.
      *
@@ -83,7 +82,7 @@ final class audit {
      * @return float
      */
     public static function edit_ratio(string $draft, string $final): float {
-        // similar_text is quadratic; 20 000 bytes keeps it well under a second.
+        // The function similar_text is quadratic; 20 000 bytes keeps it well under a second.
         $a = substr(trim($draft), 0, 20000);
         $b = substr(trim($final), 0, 20000);
         if ($a === '' && $b === '') {

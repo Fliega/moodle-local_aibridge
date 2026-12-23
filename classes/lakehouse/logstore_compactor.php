@@ -37,7 +37,6 @@ use local_aibridge\local\pseudonym;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class logstore_compactor {
-
     /** @var int Days handled per run. */
     public const DAYS_PER_RUN = 3;
 
@@ -123,8 +122,10 @@ final class logstore_compactor {
         $start = $done ? (int)strtotime(max(array_keys($done)) . ' 00:00:00 UTC') + DAYSECS : 0;
         while (count($days) < self::DAYS_PER_RUN) {
             // Jump straight to the next day that has rows, so gaps of months cost one query.
-            $next = (int)$DB->get_field_sql('SELECT MIN(timecreated) FROM {logstore_standard_log} WHERE timecreated >= ?',
-                [$start]);
+            $next = (int)$DB->get_field_sql(
+                'SELECT MIN(timecreated) FROM {logstore_standard_log} WHERE timecreated >= ?',
+                [$start]
+            );
             if (!$next || $next >= $cutoff) {
                 break;
             }
@@ -156,8 +157,15 @@ final class logstore_compactor {
         $maxid = 0;
         $lastid = 0;
         do {
-            $records = $DB->get_records_select('logstore_standard_log', 'timecreated >= ? AND timecreated < ? AND id > ?',
-                [$start, $end, $lastid], 'id ASC', '*', 0, self::CHUNK);
+            $records = $DB->get_records_select(
+                'logstore_standard_log',
+                'timecreated >= ? AND timecreated < ? AND id > ?',
+                [$start, $end, $lastid],
+                'id ASC',
+                '*',
+                0,
+                self::CHUNK
+            );
             $batch = [];
             foreach ($records as $r) {
                 $batch[] = self::row($r);
@@ -178,8 +186,11 @@ final class logstore_compactor {
         $id = (int)$DB->insert_record('local_aibridge_archives', (object)['partitionday' => $day, 'source' => 'logstore',
             'location' => $location, 'rowcount' => $rows, 'bytes' => $bytes, 'sha256' => $sha, 'minid' => $minid,
             'maxid' => $maxid, 'purged' => 0, 'timecreated' => time()]);
-        \local_aibridge\event\archive_created::fire(\context_system::instance()->id, $id,
-            ['rowcount' => $rows, 'partitionday' => $day]);
+        \local_aibridge\event\archive_created::fire(
+            \context_system::instance()->id,
+            $id,
+            ['rowcount' => $rows, 'partitionday' => $day]
+        );
         mtrace("local_aibridge: archived {$rows} log rows of {$day} ({$bytes} bytes)");
 
         $purged = 0;
@@ -217,8 +228,11 @@ final class logstore_compactor {
             $DB->delete_records_select('logstore_standard_log', $select, $params);
         }
         $DB->set_field('local_aibridge_archives', 'purged', 1, ['id' => $archive->id]);
-        \local_aibridge\event\logstore_purged::fire(\context_system::instance()->id, (int)$archive->id,
-            ['rowcount' => $deleted, 'partitionday' => $archive->partitionday]);
+        \local_aibridge\event\logstore_purged::fire(
+            \context_system::instance()->id,
+            (int)$archive->id,
+            ['rowcount' => $deleted, 'partitionday' => $archive->partitionday]
+        );
         return $deleted;
     }
 
@@ -233,6 +247,8 @@ final class logstore_compactor {
         if (!empty($r->other) && $r->other !== 'N;') {
             $decoded = json_decode((string)$r->other, true);
             if (!is_array($decoded)) {
+                // Rows written before Moodle stored JSON here. Classes are never loaded.
+                // phpcs:ignore moodle.PHP.ForbiddenFunctions.Found
                 $decoded = @unserialize((string)$r->other, ['allowed_classes' => false]);
             }
             if (is_array($decoded)) {

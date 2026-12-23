@@ -27,7 +27,6 @@ namespace local_aibridge\event;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class logstore_purged extends base {
-
     /**
      * Init.
      *
@@ -54,7 +53,8 @@ class logstore_purged extends base {
      * @return string
      */
     public function get_description() {
-        return "{$this->who()} deleted {$this->other['rowcount']} archived row(s) of {$this->other['partitionday']} from the standard log (archive id '{$this->objectid}').";
+        return "{$this->who()} deleted {$this->other['rowcount']} archived row(s) of {$this->other['partitionday']} from the " .
+            "standard log (archive id '{$this->objectid}').";
     }
 
     /**

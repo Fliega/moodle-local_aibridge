@@ -27,7 +27,6 @@ namespace local_aibridge\event;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class archive_created extends base {
-
     /**
      * Init.
      *
@@ -54,7 +53,8 @@ class archive_created extends base {
      * @return string
      */
     public function get_description() {
-        return "{$this->who()} archived {$this->other['rowcount']} log row(s) of {$this->other['partitionday']} to Parquet (archive id '{$this->objectid}').";
+        return "{$this->who()} archived {$this->other['rowcount']} log row(s) of {$this->other['partitionday']} to Parquet " .
+            "(archive id '{$this->objectid}').";
     }
 
     /**

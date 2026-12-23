@@ -34,7 +34,6 @@ use local_aibridge\privacy\provider;
  * @covers     \local_aibridge\privacy\provider
  */
 final class privacy_provider_test extends \core_privacy\tests\provider_testcase {
-
     /**
      * Two learners with cubes and an alert in one course.
      *
@@ -60,7 +59,8 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
     public function test_provider(): void {
         global $DB;
         [$course, $a, $b, $context] = $this->setup_data();
-        $this->assertContains((int)$context->id, array_map('intval', provider::get_contexts_for_userid((int)$a->id)->get_contextids()));
+        $contextids = provider::get_contexts_for_userid((int)$a->id)->get_contextids();
+        $this->assertContains((int)$context->id, array_map('intval', $contextids));
 
         $userlist = new userlist($context, 'local_aibridge');
         provider::get_users_in_context($userlist);
@@ -78,5 +78,27 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
 
         provider::delete_data_for_all_users_in_context($context);
         $this->assertSame(0, $DB->count_records('local_aibridge_metrics', ['courseid' => $course->id]));
+    }
+
+    /**
+     * Deleting a person's data also reaches external stores and drafts other people made about them.
+     */
+    public function test_deletion_beyond_own_rows(): void {
+        global $DB;
+        [$course, $a, $b, $context] = $this->setup_data();
+        /** @var \local_aibridge_generator $gen */
+        $gen = $this->getDataGenerator()->get_plugin_generator('local_aibridge');
+        $alerta = $DB->get_field('local_aibridge_alerts', 'id', ['userid' => $a->id]);
+        $alertb = $gen->create_alert(['courseid' => $course->id, 'userid' => $b->id])->id;
+        $this->setUser($this->getDataGenerator()->create_and_enrol($course, 'editingteacher'));
+        $joba = local\jobs::queue('nudge', ['alertid' => (int)$alerta], $context->id);
+        $jobb = local\jobs::queue('nudge', ['alertid' => (int)$alertb], $context->id);
+        $DB->delete_records('local_aibridge_outbox');
+
+        provider::delete_data_for_user(new approved_contextlist($a, 'local_aibridge', [$context->id]));
+        $this->assertFalse($DB->record_exists('local_aibridge_jobs', ['id' => $joba]));
+        $this->assertTrue($DB->record_exists('local_aibridge_jobs', ['id' => $jobb]));
+        $tombstone = $DB->get_record('local_aibridge_outbox', ['priority' => 'tombstone'], '*', MUST_EXIST);
+        $this->assertSame(local\pseudonym::of((int)$a->id), json_decode($tombstone->payload)->pseudonym);
     }
 }

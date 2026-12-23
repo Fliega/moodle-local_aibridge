@@ -32,7 +32,6 @@ use local_aibridge\local\actor;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 abstract class base extends \core\event\base {
-
     /**
      * Creates and triggers the event.
      *

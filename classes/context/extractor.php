@@ -23,7 +23,8 @@ namespace local_aibridge\context;
  *
  * Supported: page, book, label, lesson pages, resource files (PDF, text, HTML), forum discussions and
  * assignments with their rubric. Every extractor respects what the current user may see, so a teacher
- * cannot feed a hidden forum of another group into a prompt by accident.
+ * cannot feed a hidden forum of another group into a prompt by accident, and a learner's tutor does not know more
+ * than the learner's own pages show.
  *
  * @package    local_aibridge
  * @copyright  2026 Fliega {@link https://github.com/Fliega}
@@ -31,7 +32,6 @@ namespace local_aibridge\context;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class extractor {
-
     /** @var int Upper limit of extracted characters per activity. */
     public const MAX_CHARS = 60000;
 
@@ -40,6 +40,9 @@ final class extractor {
 
     /** @var string[] Module names with an extractor. */
     public const SUPPORTED = ['page', 'book', 'label', 'lesson', 'resource', 'forum', 'assign'];
+
+    /** @var string[] Module names whose text depends on who asks, so answers based on it are not shared. */
+    public const PERSONAL = ['lesson', 'assign'];
 
     /**
      * Source text of an activity.
@@ -90,8 +93,11 @@ final class extractor {
      * @return string
      */
     private static function intro(\stdClass $record, \context $context): string {
-        return isset($record->intro) ? self::html_to_text(format_text((string)$record->intro, (int)$record->introformat,
-            ['context' => $context, 'noclean' => false])) : '';
+        return isset($record->intro) ? self::html_to_text(format_text(
+            (string)$record->intro,
+            (int)$record->introformat,
+            ['context' => $context, 'noclean' => false]
+        )) : '';
     }
 
     /**
@@ -103,10 +109,20 @@ final class extractor {
      */
     private static function page(\cm_info $cm, \context_module $context): string {
         global $DB;
-        $page = $DB->get_record('page', ['id' => $cm->instance], 'id, name, intro, introformat, content, contentformat',
-            MUST_EXIST);
-        $content = file_rewrite_pluginfile_urls((string)$page->content, 'pluginfile.php', $context->id, 'mod_page',
-            'content', 0);
+        $page = $DB->get_record(
+            'page',
+            ['id' => $cm->instance],
+            'id, name, intro, introformat, content, contentformat',
+            MUST_EXIST
+        );
+        $content = file_rewrite_pluginfile_urls(
+            (string)$page->content,
+            'pluginfile.php',
+            $context->id,
+            'mod_page',
+            'content',
+            0
+        );
         return format_string($page->name, true, ['context' => $context]) . "\n\n" .
             self::html_to_text(format_text($content, (int)$page->contentformat, ['context' => $context]));
     }
@@ -121,8 +137,12 @@ final class extractor {
     private static function book(\cm_info $cm, \context_module $context): string {
         global $DB;
         $out = [];
-        $chapters = $DB->get_records('book_chapters', ['bookid' => $cm->instance, 'hidden' => 0], 'pagenum',
-            'id, title, content, contentformat');
+        $chapters = $DB->get_records(
+            'book_chapters',
+            ['bookid' => $cm->instance, 'hidden' => 0],
+            'pagenum',
+            'id, title, content, contentformat'
+        );
         foreach ($chapters as $chapter) {
             $out[] = format_string($chapter->title, true, ['context' => $context]) . "\n" .
                 self::html_to_text(format_text((string)$chapter->content, (int)$chapter->contentformat, ['context' => $context]));
@@ -131,7 +151,7 @@ final class extractor {
     }
 
     /**
-     * Lesson: content pages and question pages, without answers.
+     * Lesson: content pages and question pages, without answers. Learners get the pages they have completed.
      *
      * @param \cm_info $cm
      * @param \context_module $context
@@ -140,12 +160,38 @@ final class extractor {
     private static function lesson(\cm_info $cm, \context_module $context): string {
         global $DB;
         $out = [];
-        foreach ($DB->get_records('lesson_pages', ['lessonid' => $cm->instance], 'id', 'id, title, contents, contentsformat')
-                as $page) {
+        $seen = has_any_capability(['mod/lesson:manage', 'mod/lesson:grade'], $context) ? null : self::lesson_pages_seen($cm);
+        $pages = $DB->get_records('lesson_pages', ['lessonid' => $cm->instance], 'id', 'id, title, contents, contentsformat');
+        foreach ($pages as $page) {
+            if ($seen !== null && !isset($seen[(int)$page->id])) {
+                continue;
+            }
             $out[] = format_string($page->title, true, ['context' => $context]) . "\n" .
                 self::html_to_text(format_text((string)$page->contents, (int)$page->contentsformat, ['context' => $context]));
         }
         return implode("\n\n", $out);
+    }
+
+    /**
+     * Lesson pages the current user has completed, none while the lesson is closed or locked by a password.
+     *
+     * @param \cm_info $cm
+     * @return array<int, bool> Page ids as keys.
+     */
+    private static function lesson_pages_seen(\cm_info $cm): array {
+        global $CFG, $DB, $USER;
+        require_once($CFG->dirroot . '/mod/lesson/locallib.php');
+        $lesson = new \lesson($DB->get_record('lesson', ['id' => $cm->instance], '*', MUST_EXIST), $cm, $cm->get_course());
+        $lesson->update_effective_access($USER->id);
+        if ($lesson->get_time_restriction_status() || $lesson->get_password_restriction_status('')) {
+            return [];
+        }
+        $seen = [];
+        foreach (['lesson_branch', 'lesson_attempts'] as $table) {
+            $pages = $DB->get_fieldset_select($table, 'pageid', 'lessonid = ? AND userid = ?', [$cm->instance, $USER->id]);
+            $seen += array_fill_keys(array_map('intval', $pages), true);
+        }
+        return $seen;
     }
 
     /**
@@ -215,22 +261,40 @@ final class extractor {
     }
 
     /**
-     * Assignment: brief and, when defined, its rubric.
+     * Assignment: brief and, when defined, its rubric. Learners get what the assignment page shows them.
      *
      * @param \cm_info $cm
      * @param \context_module $context
      * @return string
      */
     private static function assign(\cm_info $cm, \context_module $context): string {
-        global $DB;
-        $assign = $DB->get_record('assign', ['id' => $cm->instance], 'id, name, intro, introformat, activity, activityformat',
-            MUST_EXIST);
-        $text = format_string($assign->name, true, ['context' => $context]) . "\n\n" . self::intro($assign, $context);
-        if (!empty($assign->activity)) {
-            $text .= "\n\n" . self::html_to_text(format_text((string)$assign->activity, (int)$assign->activityformat,
-                ['context' => $context]));
+        global $CFG, $DB, $USER;
+        $assign = $DB->get_record(
+            'assign',
+            ['id' => $cm->instance],
+            'id, name, intro, introformat, activity, activityformat',
+            MUST_EXIST
+        );
+        $text = format_string($assign->name, true, ['context' => $context]);
+        $staff = has_any_capability(['mod/assign:grade', 'moodle/course:manageactivities'], $context);
+        $showintro = $showactivity = $staff;
+        if (!$staff) {
+            require_once($CFG->dirroot . '/mod/assign/locallib.php');
+            $instance = new \assign($context, $cm, $cm->get_course());
+            $showactivity = $instance->submissions_open($USER->id, true) || $instance->get_user_submission($USER->id, false);
+            $showintro = $instance->show_intro();
         }
-        $rubric = self::rubric($context);
+        if ($showintro) {
+            $text .= "\n\n" . self::intro($assign, $context);
+        }
+        if ($showactivity && !empty($assign->activity)) {
+            $text .= "\n\n" . self::html_to_text(format_text(
+                (string)$assign->activity,
+                (int)$assign->activityformat,
+                ['context' => $context]
+            ));
+        }
+        $rubric = self::rubric($context, $staff);
         return $rubric ? $text . "\n\nRubric:\n" . $rubric : $text;
     }
 
@@ -238,10 +302,22 @@ final class extractor {
      * Rubric of an activity as text, or empty.
      *
      * @param \context_module $context
+     * @param bool $staff Learners only get a rubric that is ready and shown before grading.
      * @return string
      */
-    public static function rubric(\context_module $context): string {
+    private static function rubric(\context_module $context, bool $staff): string {
         global $DB;
+        if (!$staff) {
+            $definition = $DB->get_record_sql("SELECT d.id, d.status, d.options
+                                                 FROM {grading_areas} a
+                                                 JOIN {grading_definitions} d ON d.areaid = a.id AND d.method = 'rubric'
+                                                WHERE a.contextid = ? AND a.areaname = 'submissions'", [$context->id]);
+            $options = $definition ? (json_decode((string)$definition->options, true) ?: []) : [];
+            // 20 is gradingform_controller::DEFINITION_STATUS_READY.
+            if (!$definition || (int)$definition->status !== 20 || empty($options['alwaysshowdefinition'] ?? 1)) {
+                return '';
+            }
+        }
         $sql = "SELECT c.id AS criterionid, c.description, c.sortorder, l.definition, l.score
                   FROM {grading_areas} a
                   JOIN {grading_definitions} d ON d.areaid = a.id AND d.method = 'rubric'

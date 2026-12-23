@@ -27,7 +27,6 @@ namespace local_aibridge\task;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class detect_anomalies extends \core\task\scheduled_task {
-
     /**
      * Name.
      *

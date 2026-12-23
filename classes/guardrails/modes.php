@@ -32,7 +32,6 @@ use local_aibridge\client\request;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class modes {
-
     /** @var string No extra rules. */
     public const NONE = 'none';
 
@@ -104,8 +103,10 @@ final class modes {
         foreach ($secrets as $secret) {
             $secret = \core_text::strtolower(trim(strip_tags((string)$secret)));
             // Very short answers ("A", "5") appear in harmless text; only longer ones count as a leak.
-            if (\core_text::strlen($secret) >= 3 && str_contains($plain, $secret) &&
-                    in_array($mode, [self::SOCRATIC, self::HINT], true)) {
+            if (
+                \core_text::strlen($secret) >= 3 && str_contains($plain, $secret) &&
+                    in_array($mode, [self::SOCRATIC, self::HINT], true)
+            ) {
                 return ['ok' => false, 'text' => get_string('guardrailfallback', 'local_aibridge'), 'reason' => 'answerleak'];
             }
         }

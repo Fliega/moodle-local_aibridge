@@ -36,9 +36,11 @@ use local_aibridge\parser\rubric_parser;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class jobs {
-
     /** @var string[] Purposes a job can have. */
     public const PURPOSES = ['quiz_xml', 'gift', 'rubric', 'distractors', 'nudge', 'summary'];
+
+    /** @var string[] Capabilities a check-in draft needs. Every other purpose needs generatecontent. */
+    private const NUDGE_CAPABILITIES = ['local/aibridge:sendnudges', 'local/aibridge:useai'];
 
     /** @var int Jobs a user may have waiting at once. */
     public const MAX_QUEUED = 5;
@@ -57,8 +59,11 @@ final class jobs {
         if (!in_array($purpose, self::PURPOSES, true)) {
             throw new \invalid_parameter_exception('purpose');
         }
-        $waiting = $DB->count_records_select('local_aibridge_jobs', "userid = ? AND status IN ('queued', 'running')",
-            [$USER->id]);
+        $waiting = $DB->count_records_select(
+            'local_aibridge_jobs',
+            "userid = ? AND status IN ('queued', 'running')",
+            [$USER->id]
+        );
         if ($waiting >= self::MAX_QUEUED) {
             throw new \moodle_exception('errortoomanyjobs', 'local_aibridge', '', self::MAX_QUEUED);
         }
@@ -92,8 +97,14 @@ final class jobs {
         try {
             $context = \context::instance_by_id((int)$job->contextid);
             $params = json_decode((string)$job->request, true) ?: [];
-            [$result, $auditid] = actor::run_as((int)$job->userid,
-                fn() => self::execute((string)$job->purpose, $params, $context));
+            // The person may have lost the role while the job was waiting.
+            foreach ($job->purpose === 'nudge' ? self::NUDGE_CAPABILITIES : ['local/aibridge:generatecontent'] as $capability) {
+                require_capability($capability, $context, (int)$job->userid);
+            }
+            [$result, $auditid] = actor::run_as(
+                (int)$job->userid,
+                fn() => self::execute((string)$job->purpose, $params, $context)
+            );
             $DB->update_record('local_aibridge_jobs', (object)['id' => $job->id, 'status' => 'done', 'auditid' => $auditid,
                 'result' => json_encode($result, JSON_UNESCAPED_UNICODE), 'timemodified' => time()]);
         } catch (\Exception $e) {
@@ -134,7 +145,7 @@ final class jobs {
                 $parsed['maxscore'] = rubric_parser::max_score($parsed['criteria']);
                 break;
             case 'distractors':
-                [$question, $correct, $weak, $keep] = self::question_options($params, $context);
+                [$question, $correct, $weak, $keep] = self::question_options($params);
                 $call = router::run(prompts::distractors($question, $correct, $weak, $context->id), $options);
                 $parsed = distractor_parser::parse($call['text'], $correct, $keep);
                 break;
@@ -172,20 +183,32 @@ final class jobs {
     }
 
     /**
-     * Question text, correct answer, weak options and the options that stay.
+     * A multiple-choice question the current user may edit in its own question bank.
      *
-     * @param array $params questionid, weak (answer ids).
-     * @param \context $context
-     * @return array
+     * @param int $questionid
+     * @return \stdClass id, questiontext and qtype.
+     * @throws \moodle_exception
      */
-    private static function question_options(array $params, \context $context): array {
-        global $DB;
-        $question = $DB->get_record('question', ['id' => (int)($params['questionid'] ?? 0)], 'id, questiontext, qtype',
-            MUST_EXIST);
+    public static function require_question(int $questionid): \stdClass {
+        global $CFG, $DB;
+        require_once($CFG->libdir . '/questionlib.php');
+        $question = $DB->get_record('question', ['id' => $questionid], 'id, questiontext, qtype', MUST_EXIST);
+        question_require_capability_on($questionid, 'edit');
         if ($question->qtype !== 'multichoice') {
             throw new \moodle_exception('errornotmultichoice', 'local_aibridge');
         }
-        require_capability('moodle/question:editall', $context);
+        return $question;
+    }
+
+    /**
+     * Question text, correct answer, weak options and the options that stay.
+     *
+     * @param array $params questionid, weak (answer ids).
+     * @return array
+     */
+    private static function question_options(array $params): array {
+        global $DB;
+        $question = self::require_question((int)($params['questionid'] ?? 0));
         $answers = $DB->get_records('question_answers', ['question' => $question->id], 'id', 'id, answer, fraction');
         $weakids = array_map('intval', (array)($params['weak'] ?? []));
         $correct = '';
@@ -218,6 +241,8 @@ final class jobs {
     private static function nudge(array $params, \context $context, array $options): array {
         global $DB;
         $alert = $DB->get_record('local_aibridge_alerts', ['id' => (int)($params['alertid'] ?? 0)], '*', MUST_EXIST);
+        self::require_open((int)$alert->id);
+        \local_aibridge\analytics\group_access::require_learner((int)$alert->courseid, (int)$alert->userid, actor::id());
         $course = get_course((int)$alert->courseid);
         $user = \core_user::get_user((int)$alert->userid, 'id, firstname, lastname, lastaccess', MUST_EXIST);
         $facts = [
@@ -229,12 +254,32 @@ final class jobs {
             $facts[] = 'Missed deadlines: ' . implode(', ', $deadlines) . '.';
         }
         // The scrubber turns the first name into the learner token and back, so the model never sees it.
-        $call = router::run(prompts::nudge($user->firstname . ' ' . $user->lastname, format_string($course->fullname), $facts,
-            $context->id), $options + ['nocache' => true]);
+        $call = router::run(prompts::nudge(
+            $user->firstname . ' ' . $user->lastname,
+            format_string($course->fullname),
+            $facts,
+            $context->id
+        ), $options + ['nocache' => true]);
+        // Somebody may have answered the alert while the model was writing.
+        self::require_open((int)$alert->id);
         $DB->update_record('local_aibridge_alerts', (object)['id' => $alert->id, 'status' => 'drafted',
             'draft' => trim($call['text']), 'auditid' => $call['auditid'], 'timemodified' => time()]);
         \local_aibridge\event\nudge_drafted::fire($context->id, (int)$alert->id, [], (int)$alert->userid);
         return $call;
+    }
+
+    /**
+     * Throws when an alert has been answered or dismissed.
+     *
+     * @param int $alertid
+     * @return void
+     * @throws \moodle_exception
+     */
+    private static function require_open(int $alertid): void {
+        global $DB;
+        if (!in_array($DB->get_field('local_aibridge_alerts', 'status', ['id' => $alertid]), ['open', 'drafted'], true)) {
+            throw new \moodle_exception('erroralertclosed', 'local_aibridge');
+        }
     }
 
     /**

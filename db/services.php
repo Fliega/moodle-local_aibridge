@@ -14,8 +14,6 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
-declare(strict_types=1);
-
 /**
  * Web services of local_aibridge. AJAX only, with a normal login session.
  *
@@ -24,6 +22,8 @@ declare(strict_types=1);
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
+declare(strict_types=1);
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -51,16 +51,16 @@ $functions = [
     'local_aibridge_nl_query' => [
         'classname' => \local_aibridge\external\nl_query::class,
         'description' => 'Turns a question into a validated read-only analytics query and runs it.',
-        'type' => 'read',
+        'type' => 'write',
         'ajax' => true,
-        'capabilities' => 'local/aibridge:viewinstitutionaldata',
+        'capabilities' => 'local/aibridge:useai, local/aibridge:viewcoursedashboard, local/aibridge:viewinstitutionaldata',
     ],
     'local_aibridge_draft_nudge' => [
         'classname' => \local_aibridge\external\draft_nudge::class,
         'description' => 'Queues an AI draft of a check-in message for an engagement alert.',
         'type' => 'write',
         'ajax' => true,
-        'capabilities' => 'local/aibridge:sendnudges',
+        'capabilities' => 'local/aibridge:sendnudges, local/aibridge:useai',
     ],
     'local_aibridge_send_nudge' => [
         'classname' => \local_aibridge\external\send_nudge::class,
@@ -79,7 +79,7 @@ $functions = [
     'local_aibridge_ask_tutor' => [
         'classname' => \local_aibridge\external\ask_tutor::class,
         'description' => 'Answers a learner question about an activity in Socratic or hint mode.',
-        'type' => 'read',
+        'type' => 'write',
         'ajax' => true,
         'capabilities' => 'local/aibridge:useai',
     ],

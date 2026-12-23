@@ -33,7 +33,6 @@ use local_aibridge\local\config;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class url_guard {
-
     /** @var string[] Never allowed: cloud instance metadata services. */
     private const METADATA = ['169.254.169.254', 'metadata.google.internal', 'fd00:ec2::254', '100.100.100.200'];
 

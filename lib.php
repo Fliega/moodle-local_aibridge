@@ -33,14 +33,30 @@
  */
 function local_aibridge_extend_navigation_course(navigation_node $navigation, stdClass $course, context_course $context): void {
     if (has_capability('local/aibridge:viewcoursedashboard', $context) && \local_aibridge\local\config::bool('pulseenabled')) {
-        $navigation->add(get_string('coursepulse', 'local_aibridge'), new moodle_url('/local/aibridge/index.php',
-            ['id' => $course->id]), navigation_node::TYPE_SETTING, null, 'local_aibridge_pulse',
-            new pix_icon('i/report', ''));
+        $navigation->add(
+            get_string('coursepulse', 'local_aibridge'),
+            new moodle_url(
+                '/local/aibridge/index.php',
+                ['id' => $course->id]
+            ),
+            navigation_node::TYPE_SETTING,
+            null,
+            'local_aibridge_pulse',
+            new pix_icon('i/report', '')
+        );
     }
     if (has_capability('local/aibridge:generatecontent', $context) && \local_aibridge\local\config::bool('aienabled')) {
-        $navigation->add(get_string('aistudio', 'local_aibridge'), new moodle_url('/local/aibridge/generate.php',
-            ['id' => $course->id]), navigation_node::TYPE_SETTING, null, 'local_aibridge_studio',
-            new pix_icon('i/edit', ''));
+        $navigation->add(
+            get_string('aistudio', 'local_aibridge'),
+            new moodle_url(
+                '/local/aibridge/generate.php',
+                ['id' => $course->id]
+            ),
+            navigation_node::TYPE_SETTING,
+            null,
+            'local_aibridge_studio',
+            new pix_icon('i/edit', '')
+        );
     }
 }
 
@@ -53,8 +69,16 @@ function local_aibridge_extend_navigation_course(navigation_node $navigation, st
  */
 function local_aibridge_extend_navigation_category_settings(navigation_node $navigation, context_coursecat $context): void {
     if (has_capability('local/aibridge:viewinstitutionaldata', $context) && \local_aibridge\local\config::bool('pulseenabled')) {
-        $navigation->add(get_string('institution', 'local_aibridge'), new moodle_url('/local/aibridge/institution.php',
-            ['contextid' => $context->id]), navigation_node::TYPE_SETTING, null, 'local_aibridge_institution',
-            new pix_icon('i/report', ''));
+        $navigation->add(
+            get_string('institution', 'local_aibridge'),
+            new moodle_url(
+                '/local/aibridge/institution.php',
+                ['contextid' => $context->id]
+            ),
+            navigation_node::TYPE_SETTING,
+            null,
+            'local_aibridge_institution',
+            new pix_icon('i/report', '')
+        );
     }
 }

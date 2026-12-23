@@ -33,7 +33,6 @@ use core_external\external_value;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class ask_tutor extends external_api {
-
     /**
      * Parameters.
      *
@@ -64,19 +63,36 @@ class ask_tutor extends external_api {
         if (!\local_aibridge\local\config::bool('tutorenabled')) {
             throw new \moodle_exception('errortutordisabled', 'local_aibridge');
         }
-        $mode = in_array($params['mode'], [\local_aibridge\guardrails\modes::SOCRATIC, \local_aibridge\guardrails\modes::HINT],
-            true) ? $params['mode'] : \local_aibridge\guardrails\modes::SOCRATIC;
+        $mode = in_array(
+            $params['mode'],
+            [\local_aibridge\guardrails\modes::SOCRATIC, \local_aibridge\guardrails\modes::HINT],
+            true
+        ) ? $params['mode'] : \local_aibridge\guardrails\modes::SOCRATIC;
         // Quizzes in progress get no tutor: the tutor must never become an exam aid.
         if ($cm->modname === 'quiz') {
             throw new \moodle_exception('errortutorquiz', 'local_aibridge');
         }
         $source = in_array($cm->modname, \local_aibridge\context\extractor::SUPPORTED, true) && $cm->modname !== 'forum'
             ? \local_aibridge\context\extractor::from_cm($cm) : '';
-        $call = \local_aibridge\client\router::run(\local_aibridge\local\prompts::tutor(
-            \core_text::substr(trim($params['question']), 0, 1000), $source ? [$source] : [], $mode, $context->id),
-            ['scrubcontext' => \context_course::instance($course->id)]);
-        return ['answer' => $call['text'], 'status' => $call['status'], 'disclosure' => get_string('aidisclosure',
-            'local_aibridge', s($call['provider']))];
+        $call = \local_aibridge\client\router::run(
+            \local_aibridge\local\prompts::tutor(
+                \core_text::substr(trim($params['question']), 0, 1000),
+                $source ? [$source] : [],
+                $mode,
+                $context->id
+            ),
+            ['scrubcontext' => \context_course::instance($course->id), 'verbatim' => true,
+            'nocache' => in_array(
+                $cm->modname,
+                \local_aibridge\context\extractor::PERSONAL,
+                true
+            )]
+        );
+        return ['answer' => $call['text'], 'status' => $call['status'], 'disclosure' => get_string(
+            'aidisclosure',
+            'local_aibridge',
+            s($call['provider'])
+        )];
     }
 
     /**

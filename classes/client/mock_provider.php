@@ -31,7 +31,6 @@ namespace local_aibridge\client;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class mock_provider implements client_interface {
-
     /** @var int Simulated latency in ms, reported in audits. */
     private const LATENCY = 40;
 
@@ -62,8 +61,14 @@ class mock_provider implements client_interface {
             'nl_query' => $this->nl_query($prompt),
             default => $this->summary($prompt),
         };
-        return new response($text, $this->name(), 'mock-' . $request->tier, (int)ceil(strlen($prompt) / 4),
-            (int)ceil(strlen($text) / 4), self::LATENCY);
+        return new response(
+            $text,
+            $this->name(),
+            'mock-' . $request->tier,
+            (int)ceil(strlen($prompt) / 4),
+            (int)ceil(strlen($text) / 4),
+            self::LATENCY
+        );
     }
 
     /**
@@ -98,7 +103,8 @@ class mock_provider implements client_interface {
             foreach ($words as $word) {
                 $clean = trim($word, " \t\n\r\0\x0B.,;:!?()[]\"'");
                 $score = \core_text::strlen($clean) + (preg_match('/^\p{Lu}/u', $clean) ? 3 : 0);
-                if (\core_text::strlen($clean) >= 5 && $score > \core_text::strlen($best) + (preg_match('/^\p{Lu}/u', $best) ? 3 : 0)) {
+                $bestscore = \core_text::strlen($best) + (preg_match('/^\p{Lu}/u', $best) ? 3 : 0);
+                if (\core_text::strlen($clean) >= 5 && $score > $bestscore) {
                     $best = $clean;
                 }
             }

@@ -31,7 +31,6 @@ namespace local_aibridge\parser;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class gift_parser {
-
     /**
      * Parses model output.
      *
@@ -41,7 +40,7 @@ final class gift_parser {
     public static function parse(string $text): array {
         $repaired = false;
         $text = str_replace(["\r\n", "\r"], "\n", $text);
-        if (preg_match('/```(?:gift|text)?\s*\n(.*?)```/si', $text, $m)) {
+        if (preg_match('/\x60{3}(?:gift|text)?\s*\n(.*?)\x60{3}/si', $text, $m)) {
             $text = $m[1];
             $repaired = true;
         }

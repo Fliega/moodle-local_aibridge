@@ -18,7 +18,6 @@ declare(strict_types=1);
 
 namespace local_aibridge\analytics;
 
-
 /**
  * Classical test theory for a quiz: item facility, discrimination, reliability, SEM and distractor efficiency.
  *
@@ -33,7 +32,6 @@ namespace local_aibridge\analytics;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class psychometrics {
-
     /** @var float Share of attempts a distractor needs to count as working. */
     public const DISTRACTOR_MIN = 0.05;
 
@@ -47,10 +45,18 @@ final class psychometrics {
      * easier and blur discrimination.
      *
      * @param int $quizid
+     * @param int[]|null $userids Only attempts of these learners, null for all.
      * @return array See {@see self::compute()}.
      */
-    public static function quiz(int $quizid): array {
+    public static function quiz(int $quizid, ?array $userids = null): array {
         global $DB;
+        $usersql = '';
+        $params = ['quiz' => $quizid];
+        if ($userids !== null) {
+            [$insql, $inparams] = $DB->get_in_or_equal($userids ?: [0], SQL_PARAMS_NAMED, 'u');
+            $usersql = " AND quiza.userid $insql";
+            $params += $inparams;
+        }
         $sql = "SELECT qa.id, quiza.id AS attemptid, qa.slot, qa.questionid, qa.responsesummary, s.fraction
                   FROM {quiz_attempts} quiza
                   JOIN {question_attempts} qa ON qa.questionusageid = quiza.uniqueid
@@ -58,11 +64,12 @@ final class psychometrics {
                           FROM {question_attempt_steps}
                       GROUP BY questionattemptid) last ON last.questionattemptid = qa.id
                   JOIN {question_attempt_steps} s ON s.questionattemptid = qa.id AND s.sequencenumber = last.maxseq
-                 WHERE quiza.quiz = :quiz AND quiza.state = 'finished' AND quiza.preview = 0 AND quiza.attempt = 1";
+                 WHERE quiza.quiz = :quiz AND quiza.state = 'finished' AND quiza.preview = 0 AND quiza.attempt = 1
+                       $usersql";
         $scores = [];
         $responses = [];
         $questions = [];
-        $rs = $DB->get_recordset_sql($sql, ['quiz' => $quizid]);
+        $rs = $DB->get_recordset_sql($sql, $params);
         foreach ($rs as $row) {
             $slot = (int)$row->slot;
             $scores[(int)$row->attemptid][$slot] = $row->fraction === null ? 0.0 : (float)$row->fraction;
@@ -116,8 +123,11 @@ final class psychometrics {
                 'qtype' => $question->qtype ?? '', 'facility' => round($facility, 3), 'discrimination' => round($up - $down, 2),
                 'distractorefficiency' => null, 'distractors' => [], 'reasons' => []];
             if ($question && $question->qtype === 'multichoice') {
-                [$item['distractors'], $item['distractorefficiency']] = self::distractors($question, $responses[$slot] ?? [],
-                    $attempts);
+                [$item['distractors'], $item['distractorefficiency']] = self::distractors(
+                    $question,
+                    $responses[$slot] ?? [],
+                    $attempts
+                );
             }
             if ($item['discrimination'] < 0.2) {
                 $item['reasons'][] = $item['discrimination'] < 0 ? 'negative' : 'lowdiscrimination';
@@ -235,8 +245,11 @@ final class psychometrics {
                 $wrong++;
                 $working += $works ? 1 : 0;
             }
-            $options[] = ['answerid' => (int)$answer->id, 'text' => \core_text::substr(html_to_text((string)$answer->answer, 0,
-                false), 0, 120), 'correct' => $correct, 'share' => round($share * 100, 1),
+            $options[] = ['answerid' => (int)$answer->id, 'text' => \core_text::substr(html_to_text(
+                (string)$answer->answer,
+                0,
+                false
+            ), 0, 120), 'correct' => $correct, 'share' => round($share * 100, 1),
                 'weak' => !$correct && !$works];
         }
         return [$options, $wrong ? round($working / $wrong, 3) : null];

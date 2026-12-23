@@ -35,7 +35,6 @@ use local_aibridge\privacy\k_anonymity;
  * @covers     \local_aibridge\analytics\nl_query_builder
  */
 final class analytics_test extends \advanced_testcase {
-
     /**
      * Facility, discrimination and reliability on a known score matrix.
      */

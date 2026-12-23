@@ -24,6 +24,8 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+/* eslint-disable no-nested-ternary */
+
 import Ajax from 'core/ajax';
 import {getStrings} from 'core/str';
 
@@ -81,7 +83,7 @@ export const svg = (tag, attrs = {}) => {
  * @param {Object} args
  * @returns {Promise<Object>}
  */
-export const call = (methodname, args) => Ajax.call([{methodname, args}])[0];
+export const call = (methodname, args) => Promise.resolve(Ajax.call([{methodname, args}])[0]);
 
 /**
  * Loads plugin strings into an object keyed by id.
@@ -133,4 +135,4 @@ export const num = (value, digits = 0) => (value === null || value === undefined
  * @param {string} text
  * @returns {HTMLElement}
  */
-export const empty = (text) => el('p', {class: 'text-body-secondary mb-0', text});
+export const empty = (text) => el('p', {'class': 'text-body-secondary mb-0', text});

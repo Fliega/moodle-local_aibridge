@@ -29,7 +29,6 @@ use local_aibridge\local\config;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class cleanup extends \core\task\scheduled_task {
-
     /**
      * Name.
      *
@@ -59,12 +58,20 @@ class cleanup extends \core\task\scheduled_task {
         $counts['cache'] = \local_aibridge\cache\semantic_cache::purge(max(1, config::int('cacheretentiondays')));
 
         $jobs = $now - 7 * DAYSECS;
-        $counts['jobs'] = $DB->count_records_select('local_aibridge_jobs', "status IN ('done', 'failed') AND timemodified < ?",
-            [$jobs]);
+        $counts['jobs'] = $DB->count_records_select(
+            'local_aibridge_jobs',
+            "status IN ('done', 'failed') AND timemodified < ?",
+            [$jobs]
+        );
         $DB->delete_records_select('local_aibridge_jobs', "status IN ('done', 'failed') AND timemodified < ?", [$jobs]);
         // Jobs stuck in "running" after a crashed worker are marked failed after an hour.
-        $DB->set_field_select('local_aibridge_jobs', 'status', 'failed', "status = 'running' AND timemodified < ?",
-            [$now - HOURSECS]);
+        $DB->set_field_select(
+            'local_aibridge_jobs',
+            'status',
+            'failed',
+            "status = 'running' AND timemodified < ?",
+            [$now - HOURSECS]
+        );
 
         $alerts = $now - 180 * DAYSECS;
         $counts['alerts'] = $DB->count_records_select('local_aibridge_alerts', 'timemodified < ?', [$alerts]);

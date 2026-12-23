@@ -29,7 +29,6 @@ use local_aibridge\local\config;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class factory {
-
     /** @var string[] Driver names. */
     public const DRIVERS = ['moodle_sql', 'timescaledb', 'clickhouse', 'mongodb'];
 

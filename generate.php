@@ -61,16 +61,28 @@ if ($action !== '') {
         $draft = $format === 'gift' ? (string)($result['gift'] ?? '') : (string)($result['xml'] ?? '');
         $imported = studio::import_questions($course, $text, $format, (int)($result['auditid'] ?? 0), $draft);
         if ($imported['imported']) {
-            redirect(new moodle_url($imported['categoryurl']), get_string('questionsimported', 'local_aibridge',
-                $imported['imported']), null, \core\output\notification::NOTIFY_SUCCESS);
+            redirect(new moodle_url($imported['categoryurl']), get_string(
+                'questionsimported',
+                'local_aibridge',
+                $imported['imported']
+            ), null, \core\output\notification::NOTIFY_SUCCESS);
         }
-        redirect($url, get_string('questionsnotimported', 'local_aibridge', s(implode('; ', $imported['errors']))), null,
-            \core\output\notification::NOTIFY_ERROR);
+        redirect(
+            $url,
+            get_string('questionsnotimported', 'local_aibridge', s(implode('; ', $imported['errors']))),
+            null,
+            \core\output\notification::NOTIFY_ERROR
+        );
     }
     if ($action === 'rubric') {
         [, $cm] = get_course_and_cm_from_cmid(required_param('cmid', PARAM_INT), 'assign', $course->id);
-        $editor = studio::save_rubric($cm, $text, optional_param('name', '', PARAM_TEXT), (int)($result['auditid'] ?? 0),
-            json_encode(['criteria' => $result['criteria'] ?? []]));
+        $editor = studio::save_rubric(
+            $cm,
+            $text,
+            optional_param('name', '', PARAM_TEXT),
+            (int)($result['auditid'] ?? 0),
+            json_encode(['criteria' => $result['criteria'] ?? []])
+        );
         redirect($editor, get_string('rubricsaved', 'local_aibridge'), null, \core\output\notification::NOTIFY_SUCCESS);
     }
     throw new moodle_exception('invalidaction', 'error');

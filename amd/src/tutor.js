@@ -64,15 +64,15 @@ export const init = async(cmid) => {
         }
         const pending = new Pending('local_aibridge/tutor');
         form.querySelector('button[type="submit"]').disabled = true;
-        log.append(el('p', {class: 'mb-1'}, [el('strong', {text: str.you + ': '}), question]));
-        const waiting = el('p', {class: 'mb-1 text-body-secondary', text: str.thinking});
+        log.append(el('p', {'class': 'mb-1'}, [el('strong', {text: str.you + ': '}), question]));
+        const waiting = el('p', {'class': 'mb-1 text-body-secondary', text: str.thinking});
         log.append(waiting);
         form.elements.question.value = '';
         call('local_aibridge_ask_tutor', {cmid, question, mode: form.elements.hint.checked ? 'hint_only' : 'socratic_tutor'})
             .then((result) => {
-                waiting.replaceWith(el('div', {class: 'mb-2'}, [
-                    el('p', {class: 'mb-0'}, [el('strong', {text: str.tutor + ': '}), result.answer]),
-                    el('p', {class: 'small text-body-secondary mb-0', text: result.disclosure}),
+                waiting.replaceWith(el('div', {'class': 'mb-2'}, [
+                    el('p', {'class': 'mb-0'}, [el('strong', {text: str.tutor + ': '}), result.answer]),
+                    el('p', {'class': 'small text-body-secondary mb-0', text: result.disclosure}),
                 ]));
                 return;
             })

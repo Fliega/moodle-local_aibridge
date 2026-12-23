@@ -35,7 +35,6 @@ use local_aibridge\client\router;
  * @covers     \local_aibridge\cache\semantic_cache
  */
 final class router_test extends \advanced_testcase {
-
     /**
      * Restores the real clients.
      */
@@ -54,16 +53,20 @@ final class router_test extends \advanced_testcase {
         return new class implements client_interface {
             /** @var string[] Prompts seen. */
             public array $prompts = [];
+            #[\Override]
             public function name(): string {
                 return 'echo';
             }
+            #[\Override]
             public function complete(request $request, string $model): response {
                 $this->prompts[] = $request->flatten();
                 return new response('Reply to ' . end($request->messages)['content'], 'echo', $model, 10, 5, 3);
             }
+            #[\Override]
             public function embed(array $texts): ?array {
                 return null;
             }
+            #[\Override]
             public function health(): array {
                 return ['ok' => true, 'message' => ''];
             }
@@ -84,8 +87,15 @@ final class router_test extends \advanced_testcase {
         router::set_client_for_testing('mock', $client);
         $context = \context_course::instance($course->id);
         $sink = $this->redirectEvents();
-        $result = router::run(new request('nudge', [['role' => 'user', 'content' => 'Write to Lena Müller at ' . $student->email]],
-            request::TIER_FAST, false, 200, 0.2, $context->id), ['scrubcontext' => $context]);
+        $result = router::run(new request(
+            'nudge',
+            [['role' => 'user', 'content' => 'Write to Lena Müller at ' . $student->email]],
+            request::TIER_FAST,
+            false,
+            200,
+            0.2,
+            $context->id
+        ), ['scrubcontext' => $context]);
         $this->assertStringNotContainsString('Müller', $client->prompts[0]);
         $this->assertStringNotContainsString($student->email, $client->prompts[0]);
         $this->assertStringContainsString('Lena Müller', $result['text']);
@@ -124,21 +134,94 @@ final class router_test extends \advanced_testcase {
         set_config('backend', 'openai', 'local_aibridge');
         set_config('fallbackbackend', 'mock', 'local_aibridge');
         router::set_client_for_testing('openai', new class implements client_interface {
+            #[\Override]
             public function name(): string {
                 return 'openai';
             }
+            #[\Override]
             public function complete(request $request, string $model): response {
                 throw new \moodle_exception('errorhttp', 'local_aibridge', '', 'connection refused');
             }
+            #[\Override]
             public function embed(array $texts): ?array {
                 return null;
             }
+            #[\Override]
             public function health(): array {
                 return ['ok' => false, 'message' => ''];
             }
         });
         $result = router::run(new request('nudge', [['role' => 'user', 'content' => "COURSE: Statistik\nHello"]]));
         $this->assertSame('mock', $result['provider']);
+        $this->assertDebuggingCalled('local_aibridge backend openai failed: Request failed: connection refused', DEBUG_DEVELOPER);
+    }
+
+    /**
+     * When every backend fails, the message for the user does not describe the server.
+     */
+    public function test_failure_message(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        router::set_client_for_testing('mock', new class implements client_interface {
+            #[\Override]
+            public function name(): string {
+                return 'mock';
+            }
+            #[\Override]
+            public function complete(request $request, string $model): response {
+                throw new \moodle_exception('errorhttp', 'local_aibridge', '', 'no route to llm.internal.example:11434');
+            }
+            #[\Override]
+            public function embed(array $texts): ?array {
+                return null;
+            }
+            #[\Override]
+            public function health(): array {
+                return ['ok' => false, 'message' => ''];
+            }
+        });
+        try {
+            router::run(new request('nudge', [['role' => 'user', 'content' => 'Hello']]));
+            $this->fail('The call must fail.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('errorbackend', $e->errorcode);
+            $this->assertStringNotContainsString('llm.internal.example', $e->getMessage());
+        }
+        $this->assertDebuggingCalled();
+        $this->assertSame(1, $DB->count_records('local_aibridge_audit', ['status' => 'failed']));
+    }
+
+    /**
+     * Answers to learners repeat a name as it was typed, answers to teachers carry the full name.
+     */
+    public function test_names_as_typed(): void {
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator();
+        $course = $gen->create_course();
+        $gen->create_and_enrol($course, 'student', ['firstname' => 'Lena', 'lastname' => 'Müller']);
+        $page = $gen->create_module('page', ['course' => $course->id]);
+        $this->setUser($gen->create_and_enrol($course, 'student', ['firstname' => 'Jonas', 'lastname' => 'Keller']));
+        set_config('tutorenabled', 1, 'local_aibridge');
+        $client = $this->echo_client();
+        router::set_client_for_testing('mock', $client);
+
+        $answer = external\ask_tutor::execute((int)$page->cmid, 'Is Müller right about this?')['answer'];
+        $this->assertStringNotContainsString('Müller', $client->prompts[0]);
+        $this->assertStringContainsString('Müller', $answer);
+        $this->assertStringNotContainsString('Lena', $answer);
+
+        $context = \context_course::instance($course->id);
+        $result = router::run(new request(
+            'nudge',
+            [['role' => 'user', 'content' => 'Write to Müller']],
+            request::TIER_FAST,
+            false,
+            200,
+            0.2,
+            $context->id
+        ), ['scrubcontext' => $context]);
+        $this->assertStringContainsString('Lena Müller', $result['text']);
     }
 
     /**
@@ -161,8 +244,16 @@ final class router_test extends \advanced_testcase {
         $this->resetAfterTest();
         $this->setAdminUser();
         router::set_client_for_testing('mock', $this->echo_client());
-        $result = router::run(new request('tutor', [['role' => 'user', 'content' => 'Is it mitochondria?']], request::TIER_FAST,
-            false, 100, 0.2, 0, guardrails\modes::SOCRATIC), ['secrets' => ['mitochondria']]);
+        $result = router::run(new request(
+            'tutor',
+            [['role' => 'user', 'content' => 'Is it mitochondria?']],
+            request::TIER_FAST,
+            false,
+            100,
+            0.2,
+            0,
+            guardrails\modes::SOCRATIC
+        ), ['secrets' => ['mitochondria']]);
         $this->assertSame('rejected', $result['status']);
         $this->assertSame(get_string('guardrailfallback', 'local_aibridge'), $result['text']);
     }

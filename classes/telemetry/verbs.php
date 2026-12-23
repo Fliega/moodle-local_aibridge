@@ -29,7 +29,6 @@ namespace local_aibridge\telemetry;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class verbs {
-
     /** @var array Event name to [xAPI verb, Caliper event type, Caliper action]. */
     private const MAP = [
         '\\core\\event\\user_loggedin' => ['http://adlnet.gov/expapi/verbs/logged-in', 'SessionEvent', 'LoggedIn'],
@@ -38,7 +37,11 @@ final class verbs {
         '\\mod_quiz\\event\\attempt_started' => ['http://adlnet.gov/expapi/verbs/attempted', 'AssessmentEvent', 'Started'],
         '\\mod_quiz\\event\\attempt_submitted' => ['http://adlnet.gov/expapi/verbs/completed', 'AssessmentEvent', 'Submitted'],
         '\\mod_quiz\\event\\attempt_becameoverdue' => ['http://adlnet.gov/expapi/verbs/suspended', 'AssessmentEvent', 'Paused'],
-        '\\mod_assign\\event\\assessable_submitted' => ['http://activitystrea.ms/schema/1.0/submit', 'AssignableEvent', 'Submitted'],
+        '\\mod_assign\\event\\assessable_submitted' => [
+            'http://activitystrea.ms/schema/1.0/submit',
+            'AssignableEvent',
+            'Submitted',
+        ],
         '\\mod_assign\\event\\submission_graded' => ['http://adlnet.gov/expapi/verbs/scored', 'GradeEvent', 'Graded'],
         '\\core\\event\\user_graded' => ['http://adlnet.gov/expapi/verbs/scored', 'GradeEvent', 'Graded'],
         '\\mod_forum\\event\\post_created' => ['http://adlnet.gov/expapi/verbs/commented', 'MessageEvent', 'Posted'],

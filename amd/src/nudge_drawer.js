@@ -50,17 +50,17 @@ export const render = (root, data, str, opts) => {
         return;
     }
     list.replaceChildren(...items.map((alert) => {
-        const button = el('button', {type: 'button', class: 'btn btn-sm btn-outline-primary', text: str.review});
+        const button = el('button', {type: 'button', 'class': 'btn btn-sm btn-outline-primary', text: str.review});
         button.addEventListener('click', () => open(root, alert, str, opts, button));
-        return el('li', {class: 'd-flex align-items-center gap-2 border-bottom py-2'}, [
-            el('span', {class: 'badge ' + (alert.tier === 'atrisk' ? 'text-bg-danger' : 'text-bg-warning'),
+        return el('li', {'class': 'd-flex align-items-center gap-2 border-bottom py-2'}, [
+            el('span', {'class': 'badge ' + (alert.tier === 'atrisk' ? 'text-bg-danger' : 'text-bg-warning'),
                 text: alert.tier === 'atrisk' ? str.atrisk : str.watchlist}),
-            el('span', {class: 'me-auto'}, [
-                el('span', {class: 'd-block', text: alert.fullname}),
-                el('span', {class: 'small text-body-secondary', text: fill(str.alertfacts,
+            el('span', {'class': 'me-auto'}, [
+                el('span', {'class': 'd-block', text: alert.fullname}),
+                el('span', {'class': 'small text-body-secondary', text: fill(str.alertfacts,
                     {recent: num(alert.recent, 1), baseline: num(alert.baseline, 1)})}),
             ]),
-            alert.status === 'drafted' ? el('span', {class: 'badge text-bg-secondary', text: str.drafted}) : '',
+            alert.status === 'drafted' ? el('span', {'class': 'badge text-bg-secondary', text: str.drafted}) : '',
             button,
         ]);
     }));

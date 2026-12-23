@@ -56,7 +56,8 @@ echo $OUTPUT->render_from_template('local_aibridge/audit_log', [
         'status' => $r->status, 'cached' => (bool)$r->cached, 'redactions' => (int)$r->redactions,
         'latency' => format_float((int)$r->latencyms / 1000, 2),
         'editratio' => $r->editratio === null ? '' : round((float)$r->editratio * 100) . ' %',
-        'context' => ($ctx = context::instance_by_id((int)$r->contextid, IGNORE_MISSING)) ? $ctx->get_context_name(false, true) : '',
+        'context' => ($ctx = context::instance_by_id((int)$r->contextid, IGNORE_MISSING))
+            ? $ctx->get_context_name(false, true) : '',
     ], $rows)),
 ]);
 echo $OUTPUT->paging_bar($total, $page, $perpage, $url);

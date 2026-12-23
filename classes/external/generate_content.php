@@ -33,7 +33,6 @@ use core_external\external_value;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class generate_content extends external_api {
-
     /** @var string[] Purposes teachers can start here. */
     public const PURPOSES = ['quiz_xml', 'gift', 'rubric', 'distractors', 'summary'];
 
@@ -51,8 +50,12 @@ class generate_content extends external_api {
             'topic' => new external_value(PARAM_TEXT, 'Topic or category name', VALUE_DEFAULT, ''),
             'count' => new external_value(PARAM_INT, 'Number of questions', VALUE_DEFAULT, 5),
             'questionid' => new external_value(PARAM_INT, 'Question for distractor repair', VALUE_DEFAULT, 0),
-            'weak' => new external_multiple_structure(new external_value(PARAM_INT, 'Answer id'), 'Weak options',
-                VALUE_DEFAULT, []),
+            'weak' => new external_multiple_structure(
+                new external_value(PARAM_INT, 'Answer id'),
+                'Weak options',
+                VALUE_DEFAULT,
+                []
+            ),
         ]);
     }
 
@@ -69,10 +72,26 @@ class generate_content extends external_api {
      * @param int[] $weak
      * @return array
      */
-    public static function execute(int $courseid, string $purpose, int $cmid = 0, string $text = '', string $topic = '',
-            int $count = 5, int $questionid = 0, array $weak = []): array {
-        $params = self::validate_parameters(self::execute_parameters(), compact('courseid', 'purpose', 'cmid', 'text', 'topic',
-            'count', 'questionid', 'weak'));
+    public static function execute(
+        int $courseid,
+        string $purpose,
+        int $cmid = 0,
+        string $text = '',
+        string $topic = '',
+        int $count = 5,
+        int $questionid = 0,
+        array $weak = []
+    ): array {
+        $params = self::validate_parameters(self::execute_parameters(), compact(
+            'courseid',
+            'purpose',
+            'cmid',
+            'text',
+            'topic',
+            'count',
+            'questionid',
+            'weak'
+        ));
         $context = \context_course::instance($params['courseid']);
         self::validate_context($context);
         require_capability('local/aibridge:generatecontent', $context);
@@ -85,6 +104,9 @@ class generate_content extends external_api {
         if ($params['cmid']) {
             // Throws when the activity is not in this course.
             get_course_and_cm_from_cmid($params['cmid'], '', $params['courseid']);
+        }
+        if ($params['purpose'] === 'distractors') {
+            \local_aibridge\local\jobs::require_question($params['questionid']);
         }
         $jobid = \local_aibridge\local\jobs::queue($params['purpose'], [
             'cmid' => $params['cmid'], 'text' => \core_text::substr($params['text'], 0, 100000), 'topic' => $params['topic'],

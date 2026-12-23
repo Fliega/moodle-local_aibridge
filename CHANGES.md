@@ -1,6 +1,25 @@
 <!-- Copyright 2026 Fliega (https://github.com/Fliega). GNU GPL v3 or later. -->
 # Changes
 
+## 1.0.1 (2026-12-23)
+
+Security release. Updating is recommended for every site.
+
+- Separate groups: teachers without access to all groups see dashboard figures, quiz statistics, plain-language answers and engagement alerts of their own groups only, and can draft, send or dismiss messages only for learners in those groups.
+- Distractor repair needs the right to edit the question in its own question bank.
+- The tutor no longer uses text a learner cannot see yet: the description and task of an assignment that has not opened, rubrics that are hidden or unfinished, and lesson pages the learner has not completed.
+- The tutor repeats names as the learner typed them and does not complete them to the full name.
+- When the AI backend fails, users see a general message without server details. Administrators find the state of the backend on the Operations page.
+- Quiz statistics need the quiz report capability. Hidden activities no longer appear for people who cannot see them.
+- A check-in message that was sent or dismissed cannot be reopened by drafting it again.
+- Background drafts check the person's capabilities again when they run.
+- Event counts are hidden below the minimum group size, like the number of active learners.
+- Plain-language analytics needs the capability to use AI.
+- Data requests for deletion also reach external stores and Kafka, and remove check-in drafts about the person.
+- The operations, audit and institution pages can be opened with their own capability, without site configuration.
+- Check-in messages are delivered now. Moodle refused them, but the alert was marked as sent.
+- Fixed a developer notice when personal data was replaced in prompts.
+
 ## 1.0.0 (2026-12-12)
 
 First release.

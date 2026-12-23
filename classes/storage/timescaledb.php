@@ -32,7 +32,6 @@ use local_aibridge\local\config;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class timescaledb implements driver {
-
     /** @var \PDO|null Connection. */
     private ?\PDO $pdo = null;
 
@@ -72,8 +71,12 @@ class timescaledb implements driver {
                 throw new \moodle_exception('errorstorage', 'local_aibridge', '', $state['message']);
             }
             try {
-                $this->pdo = new \PDO(config::str('timescaledsn'), config::str('timescaleuser'),
-                    config::str('timescalepassword'), [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION, \PDO::ATTR_TIMEOUT => 10]);
+                $this->pdo = new \PDO(
+                    config::str('timescaledsn'),
+                    config::str('timescaleuser'),
+                    config::str('timescalepassword'),
+                    [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION, \PDO::ATTR_TIMEOUT => 10]
+                );
             } catch (\PDOException $e) {
                 // The PDO message can contain the DSN; only the SQLSTATE goes out.
                 throw new \moodle_exception('errorstorage', 'local_aibridge', '', 'connection failed (' . $e->getCode() . ')');

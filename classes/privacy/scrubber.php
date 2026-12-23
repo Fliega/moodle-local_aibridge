@@ -34,7 +34,6 @@ use local_aibridge\local\config;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class scrubber {
-
     /** @var int Names per regular expression, to stay far below PCRE limits on large courses. */
     private const NAMES_PER_PATTERN = 400;
 
@@ -53,6 +52,9 @@ class scrubber {
     /** @var string[] Compiled name patterns. */
     private array $namepatterns = [];
 
+    /** @var bool Whether names come back as they were written. */
+    private bool $verbatim;
+
     /** @var int Replacements made. */
     private int $redactions = 0;
 
@@ -61,8 +63,11 @@ class scrubber {
      *
      * @param \context|null $context The course (or below) whose participants' names should be removed.
      * @param array $extra Additional people: objects with firstname, lastname, and optionally email, idnumber.
+     * @param bool $verbatim Put names back as they were written instead of completing them to the full name. For
+     *                       answers to learners, who may not know who else is in the course.
      */
-    public function __construct(?\context $context = null, array $extra = []) {
+    public function __construct(?\context $context = null, array $extra = [], bool $verbatim = false) {
+        $this->verbatim = $verbatim;
         if ($context) {
             $this->load_people($context);
         }
@@ -85,7 +90,7 @@ class scrubber {
         }
         $students = [];
         foreach (get_archetype_roles('student') as $role) {
-            foreach (get_role_users($role->id, $coursecontext, false, 'u.id', null, false) as $user) {
+            foreach (get_role_users($role->id, $coursecontext, false, 'u.id', 'u.id', false) as $user) {
                 $students[(int)$user->id] = true;
             }
         }
@@ -202,7 +207,8 @@ class scrubber {
         $patterns = [
             'EMAIL' => '/[\p{L}\p{N}._%+\-]+@[\p{L}\p{N}.\-]+\.[\p{L}]{2,}/u',
             'URL' => '~https?://\S*(?:user/(?:profile|view)\.php|id=\d+&course=\d+)\S*~i',
-            'IP' => '/\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b|\b(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}\b/i',
+            'IP' => '/\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b|' .
+                '\b(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}\b/i',
             'PHONE' => '/(?<![\w])(?:\+|00)\d{1,3}[\s.\-]?(?:\(?\d{1,4}\)?[\s.\-]?){2,5}\d{2,4}(?![\w])/',
         ];
         foreach ($patterns as $kind => $pattern) {
@@ -215,11 +221,12 @@ class scrubber {
             $text = preg_replace_callback($custom, fn($m) => $this->token('ID', $m[0]), $text) ?? $text;
         }
         foreach ($this->namepatterns as $pattern) {
-            $text = preg_replace_callback($pattern, function($m) {
+            $text = preg_replace_callback($pattern, function ($m) {
                 $lower = \core_text::strtolower($m[1]);
                 $kind = $this->names[$lower] ?? 'PERSON';
                 $canonical = $this->aliases[$lower] ?? $lower;
-                return $this->token($kind, $canonical, $this->display[$canonical] ?? $m[1]);
+                return $this->token($kind, $canonical, $this->verbatim ? $m[1]
+                    : ($this->display[$canonical] ?? $m[1]));
             }, $text) ?? $text;
         }
         return $text;

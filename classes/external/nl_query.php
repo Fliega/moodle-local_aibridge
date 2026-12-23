@@ -33,7 +33,6 @@ use core_external\external_value;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class nl_query extends external_api {
-
     /**
      * Parameters.
      *
@@ -58,6 +57,9 @@ class nl_query extends external_api {
         $context = \context::instance_by_id($params['contextid']);
         self::validate_context($context);
         $courseids = \local_aibridge\analytics\scope::courses($context);
+        require_capability('local/aibridge:useai', $context);
+        $learners = $context instanceof \context_course
+            ? \local_aibridge\analytics\group_access::learners((int)$context->instanceid) : null;
         $question = \core_text::substr(trim($params['question']), 0, 500);
         if ($question === '') {
             throw new \invalid_parameter_exception('question');
@@ -68,7 +70,7 @@ class nl_query extends external_api {
         if (!$checked['spec']) {
             return ['spec' => json_encode($raw), 'rows' => '[]', 'suppressed' => 0, 'errors' => $checked['errors']];
         }
-        $result = \local_aibridge\analytics\nl_query_builder::run($checked['spec'], $courseids);
+        $result = \local_aibridge\analytics\nl_query_builder::run($checked['spec'], $courseids, null, $learners);
         \local_aibridge\event\analytics_queried::fire($context->id, 0, ['metric' => $checked['spec']['metric'],
             'groupby' => $checked['spec']['groupby']]);
         return ['spec' => json_encode($result['spec']), 'rows' => json_encode($result['rows'], JSON_UNESCAPED_UNICODE),

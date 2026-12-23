@@ -22,6 +22,7 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+
 import Notification from 'core/notification';
 import Pending from 'core/pending';
 import {el, empty, fill, percent, num, call, strings} from 'local_aibridge/util';
@@ -66,13 +67,19 @@ export const init = async(opts) => {
     const psychometrics = () => load('psychometrics', {quizid: state.quizid}).then((data) => {
         Psychometrics.render(region('psychometrics'), region('quizselect'), data, str, {
             courseid: opts.courseid, cangenerate: opts.cangenerate,
-            onquiz: (quizid) => {
-                state.quizid = quizid;
-                psychometrics().catch(Notification.exception);
-            },
+            onquiz: showQuiz,
         });
         return;
     });
+    /**
+     * Show the statistics of another quiz.
+     *
+     * @param {Number} quizid
+     */
+    function showQuiz(quizid) {
+        state.quizid = quizid;
+        psychometrics().catch(Notification.exception);
+    }
     const alerts = () => opts.cansend ? load('alerts').then((data) => {
         Nudges.render(root, data, str, {canai: opts.canai, onchange: refresh});
         return;
@@ -110,18 +117,19 @@ export const init = async(opts) => {
  * @param {Object} str
  */
 const summary = (target, data, str) => {
-    const card = (label, value, note) => el('div', {class: 'col-6 col-lg-3'}, [
-        el('div', {class: 'card h-100'}, [el('div', {class: 'card-body'}, [
-            el('div', {class: 'small text-body-secondary', text: label}),
-            el('div', {class: 'fs-3 fw-semibold', text: value}),
-            note ? el('div', {class: 'small text-body-secondary', text: note}) : '',
+    const card = (label, value, note) => el('div', {'class': 'col-6 col-lg-3'}, [
+        el('div', {'class': 'card h-100'}, [el('div', {'class': 'card-body'}, [
+            el('div', {'class': 'small text-body-secondary', text: label}),
+            el('div', {'class': 'fs-3 fw-semibold', text: value}),
+            note ? el('div', {'class': 'small text-body-secondary', text: note}) : '',
         ])]),
     ]);
     target.replaceChildren(
         card(str.learners, num(data.learners)),
         card(str.activelearners, data.active === null ? '< k' : num(data.active),
             data.activeshare === null ? '' : fill(str.ofall, percent(data.activeshare))),
-        card(str.events, num(data.events), fill(str.submissionsposts, num(data.writes))),
+        card(str.events, data.events === null ? '< k' : num(data.events),
+            data.writes === null ? '' : fill(str.submissionsposts, num(data.writes))),
         card(str.openalerts, num(data.openalerts)),
     );
 };
@@ -144,17 +152,17 @@ const attribution = (target, data, str) => {
         const width = Math.round((Math.abs(item.uplift) / max) * 100);
         return el('tr', {}, [
             el('td', {text: item.name}),
-            el('td', {class: 'text-end small text-body-secondary', text: `${num(item.users)} / ${num(item.nonusers)}`}),
-            el('td', {class: 'w-50'}, [el('div', {class: 'local-aibridge-bar-track'}, [
-                el('div', {class: 'local-aibridge-bar ' + (item.uplift < 0 ? 'local-aibridge-bar-neg' : ''),
+            el('td', {'class': 'text-end small text-body-secondary', text: `${num(item.users)} / ${num(item.nonusers)}`}),
+            el('td', {'class': 'w-50'}, [el('div', {'class': 'local-aibridge-bar-track'}, [
+                el('div', {'class': 'local-aibridge-bar ' + (item.uplift < 0 ? 'local-aibridge-bar-neg' : ''),
                     style: `width: ${width}%`}),
             ])]),
-            el('td', {class: 'text-end text-nowrap', text: (item.uplift > 0 ? '+' : '') + Math.round(item.uplift * 100) + ' pp'}),
+            el('td', {'class': 'text-end text-nowrap', text: (item.uplift > 0 ? '+' : '') + Math.round(item.uplift * 100) + ' pp'}),
         ]);
     });
-    target.replaceChildren(el('div', {class: 'table-responsive'}, [el('table', {class: 'table table-sm align-middle mb-1'}, [
+    target.replaceChildren(el('div', {'class': 'table-responsive'}, [el('table', {'class': 'table table-sm align-middle mb-1'}, [
         el('thead', {}, [el('tr', {}, [str.resource, str.users + ' / ' + str.nonusers, str.uplift, ''].map((h) =>
             el('th', {scope: 'col', text: h})))]),
         el('tbody', {}, rows),
-    ])]), el('p', {class: 'small text-body-secondary mb-0', text: str.associationnote}));
+    ])]), el('p', {'class': 'small text-body-secondary mb-0', text: str.associationnote}));
 };

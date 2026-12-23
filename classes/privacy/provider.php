@@ -40,10 +40,9 @@ use core_privacy\local\request\writer;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class provider implements
-        \core_privacy\local\metadata\provider,
-        \core_privacy\local\request\plugin\provider,
-        \core_privacy\local\request\core_userlist_provider {
-
+    \core_privacy\local\metadata\provider,
+    \core_privacy\local\request\core_userlist_provider,
+    \core_privacy\local\request\plugin\provider {
     /**
      * Metadata.
      *
@@ -51,23 +50,35 @@ class provider implements
      * @return collection
      */
     public static function get_metadata(collection $collection): collection {
-        $collection->add_database_table('local_aibridge_metrics', ['courseid' => 'privacy:metadata:metrics:courseid',
+        $collection->add_database_table(
+            'local_aibridge_metrics',
+            ['courseid' => 'privacy:metadata:metrics:courseid',
             'userid' => 'privacy:metadata:metrics:userid', 'cmid' => 'privacy:metadata:metrics:cmid',
             'hourstart' => 'privacy:metadata:metrics:hourstart', 'events' => 'privacy:metadata:metrics:events'],
-            'privacy:metadata:metrics');
-        $collection->add_database_table('local_aibridge_outbox', ['userid' => 'privacy:metadata:outbox:userid',
+            'privacy:metadata:metrics'
+        );
+        $collection->add_database_table(
+            'local_aibridge_outbox',
+            ['userid' => 'privacy:metadata:outbox:userid',
             'eventname' => 'privacy:metadata:outbox:eventname', 'timecreated' => 'privacy:metadata:outbox:timecreated'],
-            'privacy:metadata:outbox');
+            'privacy:metadata:outbox'
+        );
         $collection->add_database_table('local_aibridge_alerts', ['userid' => 'privacy:metadata:alerts:userid',
             'zscore' => 'privacy:metadata:alerts:zscore', 'draft' => 'privacy:metadata:alerts:draft',
             'senderid' => 'privacy:metadata:alerts:senderid'], 'privacy:metadata:alerts');
         $collection->add_database_table('local_aibridge_jobs', ['userid' => 'privacy:metadata:jobs:userid',
             'request' => 'privacy:metadata:jobs:request', 'result' => 'privacy:metadata:jobs:result'], 'privacy:metadata:jobs');
-        $collection->add_database_table('local_aibridge_audit', ['userid' => 'privacy:metadata:audit:userid',
+        $collection->add_database_table(
+            'local_aibridge_audit',
+            ['userid' => 'privacy:metadata:audit:userid',
             'purpose' => 'privacy:metadata:audit:purpose', 'timecreated' => 'privacy:metadata:audit:timecreated'],
-            'privacy:metadata:audit');
-        $collection->add_external_location_link('aibackend', ['prompt' => 'privacy:metadata:aibackend:prompt'],
-            'privacy:metadata:aibackend');
+            'privacy:metadata:audit'
+        );
+        $collection->add_external_location_link(
+            'aibackend',
+            ['prompt' => 'privacy:metadata:aibackend:prompt'],
+            'privacy:metadata:aibackend'
+        );
         $collection->add_external_location_link('analyticsstore', ['pseudonym' => 'privacy:metadata:analyticsstore:pseudonym',
             'events' => 'privacy:metadata:analyticsstore:events'], 'privacy:metadata:analyticsstore');
         return $collection;
@@ -88,8 +99,10 @@ class provider implements
         $list->add_from_sql("SELECT ctx.id FROM {context} ctx
                                JOIN {local_aibridge_alerts} a ON a.courseid = ctx.instanceid AND ctx.contextlevel = :lvl
                               WHERE a.userid = :u OR a.senderid = :s", ['lvl' => $course, 'u' => $userid, 's' => $userid]);
-        $list->add_from_sql("SELECT contextid FROM {local_aibridge_outbox} WHERE userid = :u OR relateduserid = :r",
-            ['u' => $userid, 'r' => $userid]);
+        $list->add_from_sql(
+            "SELECT contextid FROM {local_aibridge_outbox} WHERE userid = :u OR relateduserid = :r",
+            ['u' => $userid, 'r' => $userid]
+        );
         $list->add_from_sql("SELECT contextid FROM {local_aibridge_jobs} WHERE userid = :u", ['u' => $userid]);
         $list->add_from_sql("SELECT contextid FROM {local_aibridge_audit} WHERE userid = :u", ['u' => $userid]);
         return $list;
@@ -105,17 +118,29 @@ class provider implements
         $context = $userlist->get_context();
         $id = $context->id;
         $userlist->add_from_sql('userid', 'SELECT userid FROM {local_aibridge_outbox} WHERE contextid = :c', ['c' => $id]);
-        $userlist->add_from_sql('relateduserid', 'SELECT relateduserid FROM {local_aibridge_outbox} WHERE contextid = :c',
-            ['c' => $id]);
+        $userlist->add_from_sql(
+            'relateduserid',
+            'SELECT relateduserid FROM {local_aibridge_outbox} WHERE contextid = :c',
+            ['c' => $id]
+        );
         $userlist->add_from_sql('userid', 'SELECT userid FROM {local_aibridge_jobs} WHERE contextid = :c', ['c' => $id]);
         $userlist->add_from_sql('userid', 'SELECT userid FROM {local_aibridge_audit} WHERE contextid = :c', ['c' => $id]);
         if ($context->contextlevel == CONTEXT_COURSE) {
-            $userlist->add_from_sql('userid', 'SELECT userid FROM {local_aibridge_metrics} WHERE courseid = :c',
-                ['c' => $context->instanceid]);
-            $userlist->add_from_sql('userid', 'SELECT userid FROM {local_aibridge_alerts} WHERE courseid = :c',
-                ['c' => $context->instanceid]);
-            $userlist->add_from_sql('senderid', 'SELECT senderid FROM {local_aibridge_alerts} WHERE courseid = :c',
-                ['c' => $context->instanceid]);
+            $userlist->add_from_sql(
+                'userid',
+                'SELECT userid FROM {local_aibridge_metrics} WHERE courseid = :c',
+                ['c' => $context->instanceid]
+            );
+            $userlist->add_from_sql(
+                'userid',
+                'SELECT userid FROM {local_aibridge_alerts} WHERE courseid = :c',
+                ['c' => $context->instanceid]
+            );
+            $userlist->add_from_sql(
+                'senderid',
+                'SELECT senderid FROM {local_aibridge_alerts} WHERE courseid = :c',
+                ['c' => $context->instanceid]
+            );
         }
     }
 
@@ -132,27 +157,40 @@ class provider implements
         foreach ($contextlist->get_contexts() as $context) {
             $data = [];
             if ($context->contextlevel == CONTEXT_COURSE) {
-                $metrics = $DB->get_records('local_aibridge_metrics', ['courseid' => $context->instanceid, 'userid' => $userid],
-                    'hourstart', 'id, cmid, activitytype, hourstart, events, writes');
+                $metrics = $DB->get_records(
+                    'local_aibridge_metrics',
+                    ['courseid' => $context->instanceid, 'userid' => $userid],
+                    'hourstart',
+                    'id, cmid, activitytype, hourstart, events, writes'
+                );
                 $data['activity'] = array_values(array_map(static fn($m) => ['cmid' => (int)$m->cmid,
                     'type' => $m->activitytype, 'hour' => transform::datetime((int)$m->hourstart), 'events' => (int)$m->events,
                     'writes' => (int)$m->writes], $metrics));
                 $alerts = $DB->get_records('local_aibridge_alerts', ['courseid' => $context->instanceid, 'userid' => $userid]);
-                $data['alerts'] = array_values(array_map(static fn($a) => ['tier' => $a->tier, 'zscore' => (float)$a->zscore,
+                $data['alerts'] = array_values(array_map(
+                    static fn($a) => ['tier' => $a->tier, 'zscore' => (float)$a->zscore,
                     'status' => $a->status, 'message' => (string)$a->draft, 'time' => transform::datetime((int)$a->timecreated)],
-                    $alerts));
+                    $alerts
+                ));
             }
-            $outbox = $DB->get_records_select('local_aibridge_outbox', 'contextid = ? AND (userid = ? OR relateduserid = ?)',
-                [$context->id, $userid, $userid], 'id', 'id, eventname, timecreated, status');
+            $outbox = $DB->get_records_select(
+                'local_aibridge_outbox',
+                'contextid = ? AND (userid = ? OR relateduserid = ?)',
+                [$context->id, $userid, $userid],
+                'id',
+                'id, eventname, timecreated, status'
+            );
             if ($outbox) {
                 $data['pendingevents'] = array_values(array_map(static fn($o) => ['event' => $o->eventname,
                     'time' => transform::datetime((int)$o->timecreated), 'status' => $o->status], $outbox));
             }
             $jobs = $DB->get_records('local_aibridge_jobs', ['contextid' => $context->id, 'userid' => $userid]);
             if ($jobs) {
-                $data['aijobs'] = array_values(array_map(static fn($j) => ['purpose' => $j->purpose, 'status' => $j->status,
+                $data['aijobs'] = array_values(array_map(
+                    static fn($j) => ['purpose' => $j->purpose, 'status' => $j->status,
                     'request' => json_decode((string)$j->request, true), 'time' => transform::datetime((int)$j->timecreated)],
-                    $jobs));
+                    $jobs
+                ));
             }
             $audit = $DB->get_records('local_aibridge_audit', ['contextid' => $context->id, 'userid' => $userid]);
             if ($audit) {
@@ -195,6 +233,9 @@ class provider implements
         foreach ($contextlist->get_contexts() as $context) {
             self::delete_users_in_context($context, [$userid]);
         }
+        if ($contextlist->count()) {
+            erasure::queue_tombstone($userid);
+        }
     }
 
     /**
@@ -221,18 +262,43 @@ class provider implements
         }
         [$insql, $params] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
         if ($context->contextlevel == CONTEXT_COURSE) {
-            $DB->delete_records_select('local_aibridge_metrics', "courseid = :c AND userid $insql",
-                ['c' => $context->instanceid] + $params);
-            $DB->delete_records_select('local_aibridge_alerts', "courseid = :c AND userid $insql",
-                ['c' => $context->instanceid] + $params);
-            $DB->set_field_select('local_aibridge_alerts', 'senderid', 0, "courseid = :c AND senderid $insql",
-                ['c' => $context->instanceid] + $params);
+            $DB->delete_records_select(
+                'local_aibridge_metrics',
+                "courseid = :c AND userid $insql",
+                ['c' => $context->instanceid] + $params
+            );
+            erasure::forget_drafts($DB->get_fieldset_select(
+                'local_aibridge_alerts',
+                'id',
+                "courseid = :c AND userid $insql",
+                ['c' => $context->instanceid] + $params
+            ));
+            $DB->delete_records_select(
+                'local_aibridge_alerts',
+                "courseid = :c AND userid $insql",
+                ['c' => $context->instanceid] + $params
+            );
+            $DB->set_field_select(
+                'local_aibridge_alerts',
+                'senderid',
+                0,
+                "courseid = :c AND senderid $insql",
+                ['c' => $context->instanceid] + $params
+            );
         }
         [$insql2, $params2] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'r');
-        $DB->delete_records_select('local_aibridge_outbox', "contextid = :c AND (userid $insql OR relateduserid $insql2)",
-            ['c' => $context->id] + $params + $params2);
+        $DB->delete_records_select(
+            'local_aibridge_outbox',
+            "contextid = :c AND (userid $insql OR relateduserid $insql2)",
+            ['c' => $context->id] + $params + $params2
+        );
         $DB->delete_records_select('local_aibridge_jobs', "contextid = :c AND userid $insql", ['c' => $context->id] + $params);
-        $DB->set_field_select('local_aibridge_audit', 'userid', 0, "contextid = :c AND userid $insql",
-            ['c' => $context->id] + $params);
+        $DB->set_field_select(
+            'local_aibridge_audit',
+            'userid',
+            0,
+            "contextid = :c AND userid $insql",
+            ['c' => $context->id] + $params
+        );
     }
 }

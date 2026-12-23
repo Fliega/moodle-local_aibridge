@@ -1,2 +1,7 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Repository-only files stay out of release archives.
+.github/ export-ignore
+.gitattributes export-ignore
+docs/ export-ignore

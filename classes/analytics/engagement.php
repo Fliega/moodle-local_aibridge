@@ -33,7 +33,6 @@ use local_aibridge\privacy\k_anonymity;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class engagement {
-
     /** @var string[] Activity types a filter may name. */
     public const TYPES = ['quiz', 'assign', 'forum', 'h5p', 'resource', 'login', 'other'];
 
@@ -100,8 +99,11 @@ final class engagement {
                                            COALESCE(SUM(m.writes), 0) AS writes
                                       FROM {local_aibridge_metrics} m WHERE $where", $params);
         $enrolled = count($filters['userids'] ?? self::learners($courseid));
-        $alerts = $DB->count_records_select('local_aibridge_alerts', "courseid = ? AND status IN ('open', 'drafted')",
-            [$courseid]);
+        $alerts = $DB->count_records_select(
+            'local_aibridge_alerts',
+            "courseid = ? AND status IN ('open', 'drafted')",
+            [$courseid]
+        );
         $k = config::int('mink');
         $active = (int)$row->learners;
         return [
@@ -175,12 +177,18 @@ final class engagement {
         }
         $k = config::int('mink');
         $modinfo = get_fast_modinfo($courseid);
-        [$insql, $inparams] = $DB->get_in_or_equal(array_keys($rows));
+        [$insql, $inparams] = $DB->get_in_or_equal(array_keys($rows), SQL_PARAMS_NAMED, 'cm');
+        $usersql = '';
+        if (isset($filters['userids'])) {
+            [$usersql, $userparams] = $DB->get_in_or_equal($filters['userids'] ?: [0], SQL_PARAMS_NAMED, 'u');
+            $usersql = " AND userid $usersql";
+            $inparams += $userparams;
+        }
         $completion = $DB->get_records_sql("SELECT coursemoduleid, COUNT(1) AS done
                                               FROM {course_modules_completion}
-                                             WHERE coursemoduleid $insql AND completionstate > 0
+                                             WHERE coursemoduleid $insql AND completionstate > 0 $usersql
                                           GROUP BY coursemoduleid", $inparams);
-        $grades = self::mean_grades($courseid);
+        $grades = self::mean_grades($courseid, $filters['userids'] ?? null);
         $out = [];
         foreach ($rows as $cmid => $row) {
             $learners = (int)$row->learners;
@@ -217,17 +225,25 @@ final class engagement {
      * Mean normalised grade per graded activity, keyed "modname:instance".
      *
      * @param int $courseid
+     * @param int[]|null $userids Only grades of these learners, null for all.
      * @return array<string, float>
      */
-    private static function mean_grades(int $courseid): array {
+    private static function mean_grades(int $courseid, ?array $userids = null): array {
         global $DB;
+        $usersql = '';
+        $params = ['courseid' => $courseid];
+        if ($userids !== null) {
+            [$insql, $inparams] = $DB->get_in_or_equal($userids ?: [0], SQL_PARAMS_NAMED, 'u');
+            $usersql = " AND gg.userid $insql";
+            $params += $inparams;
+        }
         $rows = $DB->get_records_sql("SELECT gi.id, gi.itemmodule, gi.iteminstance,
                                              AVG((gg.finalgrade - gi.grademin) / (gi.grademax - gi.grademin)) AS mean,
                                              COUNT(gg.id) AS n
                                         FROM {grade_items} gi
-                                        JOIN {grade_grades} gg ON gg.itemid = gi.id AND gg.finalgrade IS NOT NULL
-                                       WHERE gi.courseid = ? AND gi.itemtype = 'mod' AND gi.grademax > gi.grademin
-                                    GROUP BY gi.id, gi.itemmodule, gi.iteminstance", [$courseid]);
+                                        JOIN {grade_grades} gg ON gg.itemid = gi.id AND gg.finalgrade IS NOT NULL $usersql
+                                       WHERE gi.courseid = :courseid AND gi.itemtype = 'mod' AND gi.grademax > gi.grademin
+                                    GROUP BY gi.id, gi.itemmodule, gi.iteminstance", $params);
         $out = [];
         foreach ($rows as $row) {
             if ((int)$row->n >= config::int('mink')) {
@@ -261,20 +277,24 @@ final class engagement {
         $now = time();
         $since = $now - 14 * DAYSECS;
         $names = [];
-        $assigns = $DB->get_records_sql("SELECT a.id, a.name
+        $assigns = $DB->get_records_sql(
+            "SELECT a.id, a.name
                                            FROM {assign} a
                                       LEFT JOIN {assign_submission} s ON s.assignment = a.id AND s.userid = :u
                                                 AND s.status = 'submitted' AND s.latest = 1
                                           WHERE a.course = :c AND a.duedate > :since AND a.duedate < :now AND s.id IS NULL",
-            ['u' => $userid, 'c' => $courseid, 'since' => $since, 'now' => $now]);
+            ['u' => $userid, 'c' => $courseid, 'since' => $since, 'now' => $now]
+        );
         foreach ($assigns as $a) {
             $names[] = format_string($a->name);
         }
-        $quizzes = $DB->get_records_sql("SELECT q.id, q.name
+        $quizzes = $DB->get_records_sql(
+            "SELECT q.id, q.name
                                            FROM {quiz} q
                                       LEFT JOIN {quiz_attempts} qa ON qa.quiz = q.id AND qa.userid = :u AND qa.preview = 0
                                           WHERE q.course = :c AND q.timeclose > :since AND q.timeclose < :now AND qa.id IS NULL",
-            ['u' => $userid, 'c' => $courseid, 'since' => $since, 'now' => $now]);
+            ['u' => $userid, 'c' => $courseid, 'since' => $since, 'now' => $now]
+        );
         foreach ($quizzes as $q) {
             $names[] = format_string($q->name);
         }
@@ -291,9 +311,11 @@ final class engagement {
      */
     public static function daily(int $courseid, int $from, int $to): array {
         global $DB;
-        $rs = $DB->get_recordset_sql("SELECT m.id, m.userid, m.hourstart, m.events FROM {local_aibridge_metrics} m
+        $rs = $DB->get_recordset_sql(
+            "SELECT m.id, m.userid, m.hourstart, m.events FROM {local_aibridge_metrics} m
                                        WHERE m.courseid = ? AND m.hourstart >= ? AND m.hourstart < ?",
-            [$courseid, $from, $to]);
+            [$courseid, $from, $to]
+        );
         $out = [];
         foreach ($rs as $row) {
             $day = intdiv((int)$row->hourstart - $from, DAYSECS);

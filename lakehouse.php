@@ -44,7 +44,7 @@ $data = ['tabs' => $tabs, 'is' . $view => true];
 
 if ($view === 'health') {
     $checks = [];
-    $add = static function(string $key, string $state, string $detail, string $section = '') use (&$checks) {
+    $add = static function (string $key, string $state, string $detail, string $section = '') use (&$checks) {
         $checks[] = ['label' => get_string('health_' . $key, 'local_aibridge'), 'detail' => $detail,
             'ok' => $state === 'ok', 'warn' => $state === 'warn', 'off' => $state === 'off',
             'statelabel' => get_string('state_' . $state, 'local_aibridge'),
@@ -64,17 +64,25 @@ if ($view === 'health') {
     $backlog = (int)($counts['pending'] ?? 0) + (int)($counts['retry'] ?? 0);
     $oldest = (int)$DB->get_field_select('local_aibridge_outbox', 'MIN(timecreated)', "status IN ('pending', 'retry')");
     $lag = $oldest ? time() - $oldest : 0;
-    $add('outbox', !config::bool('pulseenabled') ? 'off' : ($lag > 900 ? 'warn' : 'ok'),
+    $add(
+        'outbox',
+        !config::bool('pulseenabled') ? 'off' : ($lag > 900 ? 'warn' : 'ok'),
         get_string('outboxdetail', 'local_aibridge', ['backlog' => $backlog, 'lag' => format_time($lag),
-            'dlq' => (int)($counts['dlq'] ?? 0)]), 'local_aibridge_pulse');
+        'dlq' => (int)($counts['dlq'] ?? 0)]),
+        'local_aibridge_pulse'
+    );
     if (!config::bool('kafkaenabled')) {
         $add('kafka', 'off', get_string('kafkadirect', 'local_aibridge'), 'local_aibridge_pulse');
     } else if (!kafka_producer::extension_loaded()) {
         $add('kafka', 'warn', get_string('errorextension', 'local_aibridge', 'rdkafka'), 'local_aibridge_pulse');
     } else {
         $kh = (new kafka_producer())->health();
-        $add('kafka', $kh['ok'] ? 'ok' : 'warn', $kh['ok'] ? '' : get_string('kafkatopicsmissing', 'local_aibridge'),
-            'local_aibridge_pulse');
+        $add(
+            'kafka',
+            $kh['ok'] ? 'ok' : 'warn',
+            $kh['ok'] ? '' : get_string('kafkatopicsmissing', 'local_aibridge'),
+            'local_aibridge_pulse'
+        );
     }
     $driver = \local_aibridge\storage\factory::get();
     $state = $driver->available();
@@ -82,23 +90,41 @@ if ($view === 'health') {
         ($state['ok'] ? '' : ': ' . $state['message']), 'local_aibridge_storage');
     $archives = $DB->get_record_sql('SELECT COUNT(1) AS files, SUM(rowcount) AS rowcount, MAX(partitionday) AS lastday
                                        FROM {local_aibridge_archives}');
-    $add('lakehouse', config::bool('exportenabled') ? 'ok' : 'off', get_string('archivedetail', 'local_aibridge',
-        ['files' => (int)$archives->files, 'rows' => (int)$archives->rowcount, 'day' => $archives->lastday ?: '–']),
-        'local_aibridge_lakehouse');
+    $add(
+        'lakehouse',
+        config::bool('exportenabled') ? 'ok' : 'off',
+        get_string(
+            'archivedetail',
+            'local_aibridge',
+            ['files' => (int)$archives->files, 'rows' => (int)$archives->rowcount, 'day' => $archives->lastday ?: '–']
+        ),
+        'local_aibridge_lakehouse'
+    );
     $task = \core\task\manager::get_scheduled_task(\local_aibridge\task\dispatch_outbox::class);
     $last = $task ? (int)$task->get_last_run_time() : 0;
-    $add('cron', $last && $last > time() - 600 ? 'ok' : 'warn', $last ? get_string('lastrun', 'local_aibridge',
-        userdate($last)) : get_string('neverrun', 'local_aibridge'));
+    $add('cron', $last && $last > time() - 600 ? 'ok' : 'warn', $last ? get_string(
+        'lastrun',
+        'local_aibridge',
+        userdate($last)
+    ) : get_string('neverrun', 'local_aibridge'));
     $data['checks'] = $checks;
 }
 
 if ($view === 'dlq') {
-    $rows = $DB->get_records('local_aibridge_outbox', ['status' => 'dlq'], 'id DESC',
-        'id, eventname, courseid, priority, retries, lasterror, timecreated', 0, 200);
+    $rows = $DB->get_records(
+        'local_aibridge_outbox',
+        ['status' => 'dlq'],
+        'id DESC',
+        'id, eventname, courseid, priority, retries, lasterror, timecreated',
+        0,
+        200
+    );
     $data['dlq'] = array_values(array_map(static fn($r) => ['id' => (int)$r->id, 'eventname' => $r->eventname,
         'courseid' => (int)$r->courseid, 'priority' => $r->priority, 'retries' => (int)$r->retries,
-        'error' => (string)$r->lasterror, 'time' => userdate((int)$r->timecreated, get_string('strftimedatetimeshort',
-        'langconfig'))], $rows));
+        'error' => (string)$r->lasterror, 'time' => userdate((int)$r->timecreated, get_string(
+            'strftimedatetimeshort',
+            'langconfig'
+        ))], $rows));
     $data['hasdlq'] = !empty($rows);
     $data['dlqtotal'] = $DB->count_records('local_aibridge_outbox', ['status' => 'dlq']);
     $PAGE->requires->js_call_amd('local_aibridge/dlq_manager', 'init');
@@ -117,8 +143,11 @@ if ($view === 'archives') {
 if ($view === 'topics') {
     try {
         $data['topics'] = array_map(static fn($t) => ['name' => $t['name'], 'partitions' => $t['partitions'],
-            'replication' => $t['replication'], 'config' => implode(', ', array_map(static fn($k, $v) => "$k=$v",
-            array_keys($t['config']), $t['config']))], topic_manager::plan());
+            'replication' => $t['replication'], 'config' => implode(', ', array_map(
+                static fn($k, $v) => "$k=$v",
+                array_keys($t['config']),
+                $t['config']
+            ))], topic_manager::plan());
         $data['commands'] = implode("\n", topic_manager::create_commands());
         $data['groups'] = implode(', ', [topic_manager::consumer_group('lakehouse'), topic_manager::consumer_group('warehouse')]);
     } catch (moodle_exception $e) {

@@ -31,7 +31,6 @@ namespace local_aibridge\context;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class pdf_text {
-
     /** @var int Upper limit of decompressed bytes per stream, against decompression bombs. */
     private const MAX_STREAM = 20 * 1024 * 1024;
 
@@ -114,8 +113,11 @@ final class pdf_text {
      */
     private static function cmap(string $cmap): array {
         $map = [];
-        $utf8 = static fn(string $hex) => \core_text::convert(hex2bin(strlen($hex) % 2 ? '0' . $hex : $hex) ?: '',
-            'UTF-16BE', 'UTF-8');
+        $utf8 = static fn(string $hex) => \core_text::convert(
+            hex2bin(strlen($hex) % 2 ? '0' . $hex : $hex) ?: '',
+            'UTF-16BE',
+            'UTF-8'
+        );
         if (preg_match_all('/beginbfchar(.*?)endbfchar/s', $cmap, $blocks)) {
             foreach ($blocks[1] as $block) {
                 preg_match_all('/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/', $block, $pairs, PREG_SET_ORDER);
@@ -126,8 +128,12 @@ final class pdf_text {
         }
         if (preg_match_all('/beginbfrange(.*?)endbfrange/s', $cmap, $blocks)) {
             foreach ($blocks[1] as $block) {
-                preg_match_all('/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(<([0-9A-Fa-f]+)>|\[([^\]]*)\])/', $block, $ranges,
-                    PREG_SET_ORDER);
+                preg_match_all(
+                    '/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(<([0-9A-Fa-f]+)>|\[([^\]]*)\])/',
+                    $block,
+                    $ranges,
+                    PREG_SET_ORDER
+                );
                 foreach ($ranges as $range) {
                     $from = hexdec($range[1]);
                     $to = min(hexdec($range[2]), $from + 0xFFFF);
@@ -228,7 +234,7 @@ final class pdf_text {
             return self::latin(hex2bin(strlen($hex) % 2 ? $hex . '0' : $hex) ?: '');
         }
         $body = substr($token, 1, -1);
-        $body = preg_replace_callback('/\\\\([nrtbf()\\\\]|[0-7]{1,3}|\r?\n)/', static function($m) {
+        $body = preg_replace_callback('/\\\\([nrtbf()\\\\]|[0-7]{1,3}|\r?\n)/', static function ($m) {
             $c = $m[1];
             return match (true) {
                 $c === 'n' => "\n", $c === 'r' => "\r", $c === 't' => "\t", $c === 'b', $c === 'f' => '',

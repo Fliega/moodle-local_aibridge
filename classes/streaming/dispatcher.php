@@ -39,7 +39,6 @@ use local_aibridge\telemetry\xapi_mapper;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class dispatcher {
-
     /** @var int Longest backoff, in seconds. */
     public const MAX_BACKOFF = 3600;
 
@@ -95,8 +94,14 @@ final class dispatcher {
      */
     public static function aggregate(int $limit): int {
         global $DB;
-        $rows = $DB->get_records('local_aibridge_outbox', ['status' => 'pending'], 'id ASC',
-            'id, eventname, component, crud, courseid, cmid, userid, timecreated', 0, $limit);
+        $rows = $DB->get_records(
+            'local_aibridge_outbox',
+            ['status' => 'pending'],
+            'id ASC',
+            'id, eventname, component, crud, courseid, cmid, userid, timecreated',
+            0,
+            $limit
+        );
         if (!$rows) {
             return 0;
         }
@@ -149,8 +154,10 @@ final class dispatcher {
             'activitytype' => $cube['activitytype'], 'hourstart' => $cube['hourstart']];
         $id = $DB->get_field('local_aibridge_metrics', 'id', $where);
         if ($id) {
-            $DB->execute('UPDATE {local_aibridge_metrics} SET events = events + ?, writes = writes + ? WHERE id = ?',
-                [$cube['events'], $cube['writes'], $id]);
+            $DB->execute(
+                'UPDATE {local_aibridge_metrics} SET events = events + ?, writes = writes + ? WHERE id = ?',
+                [$cube['events'], $cube['writes'], $id]
+            );
         } else {
             $DB->insert_record('local_aibridge_metrics', (object)$cube);
         }
@@ -168,8 +175,15 @@ final class dispatcher {
         $driver = factory::get();
         $kafka = kafka_producer::enabled();
         $mode = $kafka ? 'kafka' : ($driver->name() === 'moodle_sql' ? 'local' : 'direct');
-        $rows = $DB->get_records_select('local_aibridge_outbox', "status = 'retry' AND nextattempt <= ?", [$now], 'id ASC',
-            '*', 0, $limit);
+        $rows = $DB->get_records_select(
+            'local_aibridge_outbox',
+            "status = 'retry' AND nextattempt <= ?",
+            [$now],
+            'id ASC',
+            '*',
+            0,
+            $limit
+        );
         if (!$rows) {
             return ['sent' => 0, 'failed' => 0, 'dlq' => 0, 'mode' => $mode];
         }
@@ -180,8 +194,10 @@ final class dispatcher {
                 self::to_store($driver, $rows);
             }
             [$insql, $params] = $DB->get_in_or_equal(array_keys($rows));
-            $DB->execute("UPDATE {local_aibridge_outbox} SET status = 'sent', timesent = ?, lasterror = NULL WHERE id $insql",
-                array_merge([$now], $params));
+            $DB->execute(
+                "UPDATE {local_aibridge_outbox} SET status = 'sent', timesent = ?, lasterror = NULL WHERE id $insql",
+                array_merge([$now], $params)
+            );
             return ['sent' => count($rows), 'failed' => 0, 'dlq' => 0, 'mode' => $mode];
         } catch (\Exception $e) {
             $error = \core_text::substr(\local_aibridge\client\http::sanitise($e->getMessage()), 0, 255);
@@ -206,8 +222,11 @@ final class dispatcher {
                 continue;
             }
             $actor = pseudonym::of((int)$row->userid);
-            $producer->produce(topic_manager::topic_for((string)$row->priority), $actor ?: 'system',
-                json_encode(self::envelope($row), JSON_UNESCAPED_SLASHES));
+            $producer->produce(
+                topic_manager::topic_for((string)$row->priority),
+                $actor ?: 'system',
+                json_encode(self::envelope($row), JSON_UNESCAPED_SLASHES)
+            );
             $producer->produce($xapi, $actor ?: 'system', json_encode(self::statement($row), JSON_UNESCAPED_SLASHES));
         }
         $producer->flush();
@@ -285,10 +304,15 @@ final class dispatcher {
         }
         if ($dead) {
             [$insql, $params] = $DB->get_in_or_equal($dead);
-            $DB->execute("UPDATE {local_aibridge_outbox} SET status = 'dlq', lasterror = ? WHERE id $insql",
-                array_merge([$error], $params));
-            \local_aibridge\event\events_deadlettered::fire(\context_system::instance()->id, 0,
-                ['count' => count($dead), 'retries' => $max]);
+            $DB->execute(
+                "UPDATE {local_aibridge_outbox} SET status = 'dlq', lasterror = ? WHERE id $insql",
+                array_merge([$error], $params)
+            );
+            \local_aibridge\event\events_deadlettered::fire(
+                \context_system::instance()->id,
+                0,
+                ['count' => count($dead), 'retries' => $max]
+            );
             self::alert(count($dead), $error);
         }
         return ['failed' => count($rows) - count($dead), 'dlq' => count($dead)];
@@ -339,8 +363,10 @@ final class dispatcher {
         }
         $count = $DB->count_records_select('local_aibridge_outbox', $where, $params);
         if ($count) {
-            $DB->execute("UPDATE {local_aibridge_outbox} SET status = 'retry', retries = 0, nextattempt = 0 WHERE $where",
-                $params);
+            $DB->execute(
+                "UPDATE {local_aibridge_outbox} SET status = 'retry', retries = 0, nextattempt = 0 WHERE $where",
+                $params
+            );
             \local_aibridge\event\dlq_replayed::fire(\context_system::instance()->id, 0, ['count' => $count]);
         }
         return $count;

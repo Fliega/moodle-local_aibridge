@@ -27,7 +27,6 @@ namespace local_aibridge\task;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class async_ai_job extends \core\task\adhoc_task {
-
     /**
      * Name shown in the task logs.
      *
