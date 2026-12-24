@@ -55,6 +55,7 @@ class ask_tutor extends external_api {
      * @return array
      */
     public static function execute(int $cmid, string $question, string $mode = 'socratic_tutor'): array {
+        global $USER;
         $params = self::validate_parameters(self::execute_parameters(), compact('cmid', 'question', 'mode'));
         [$course, $cm] = get_course_and_cm_from_cmid($params['cmid']);
         $context = \context_module::instance($cm->id);
@@ -82,6 +83,7 @@ class ask_tutor extends external_api {
                 $context->id
             ),
             ['scrubcontext' => \context_course::instance($course->id), 'verbatim' => true,
+            'secrets' => \local_aibridge\context\solutions::from_cm($cm, (int)$USER->id),
             'nocache' => in_array(
                 $cm->modname,
                 \local_aibridge\context\extractor::PERSONAL,

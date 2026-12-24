@@ -1,6 +1,16 @@
 <!-- Copyright 2026 Fliega (https://github.com/Fliega). GNU GPL v3 or later. -->
 # Changelog
 
+## 1.0.2 (2026-12-23)
+
+Privacy and security release. Updating is recommended for every site.
+
+- Names of people are replaced in analytics questions in plain language, like in all other prompts. In questions about a category or the whole site, names that belong to an account of the site are recognised.
+- The upgrade deletes cached analytics questions, because they could contain names.
+- The tutor compares its reply with the right answers of lesson questions the learner has not solved yet, and shows a neutral text instead of a reply that contains one. The check existed, but received no answers to compare with.
+- Analytics questions about one total figure work on PostgreSQL. They ended with a database error.
+- The check looks for whole words, so an answer such as "cell" no longer blocks "cellular".
+
 ## 1.0.1 (2026-12-23)
 
 Security release. Updating is recommended for every site.

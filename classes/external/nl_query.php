@@ -64,11 +64,17 @@ class nl_query extends external_api {
         if ($question === '') {
             throw new \invalid_parameter_exception('question');
         }
-        $call = \local_aibridge\client\router::run(\local_aibridge\local\prompts::nl_query($question, $context->id));
+        $call = \local_aibridge\client\router::run(\local_aibridge\local\prompts::nl_query($question, $context->id), [
+            'scrubcontext' => $context,
+            // Categories and the site have no list of participants, so the question decides whose names are looked up.
+            'people' => $context instanceof \context_course ? [] : \local_aibridge\privacy\name_finder::people($question),
+            'verbatim' => true,
+        ]);
         $raw = \local_aibridge\parser\json_repair::decode($call['raw']) ?? [];
         $checked = \local_aibridge\analytics\nl_query_builder::validate($raw);
         if (!$checked['spec']) {
-            return ['spec' => json_encode($raw), 'rows' => '[]', 'suppressed' => 0, 'errors' => $checked['errors']];
+            $shown = \local_aibridge\parser\json_repair::decode($call['text']) ?? [];
+            return ['spec' => json_encode($shown), 'rows' => '[]', 'suppressed' => 0, 'errors' => $checked['errors']];
         }
         $result = \local_aibridge\analytics\nl_query_builder::run($checked['spec'], $courseids, null, $learners);
         \local_aibridge\event\analytics_queried::fire($context->id, 0, ['metric' => $checked['spec']['metric'],

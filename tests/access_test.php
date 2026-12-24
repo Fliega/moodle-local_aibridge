@@ -18,6 +18,7 @@ declare(strict_types=1);
 
 namespace local_aibridge;
 
+use local_aibridge\analytics\nl_query_builder;
 use local_aibridge\external\draft_nudge;
 use local_aibridge\external\generate_content;
 use local_aibridge\external\nl_query;
@@ -228,6 +229,12 @@ final class access_test extends \advanced_testcase {
         $this->setUser($setup->tutor);
         $rows = json_decode(nl_query::execute($setup->context->id, 'How many events?')['rows'], true);
         $this->assertEquals([12], array_column($rows, 'value'));
+
+        // One figure for everything, and none for a time without data.
+        $spec = nl_query_builder::validate(['metric' => 'events', 'groupby' => 'none'])['spec'];
+        $courseids = [(int)$setup->course->id];
+        $this->assertEquals([24], array_column(nl_query_builder::run($spec, $courseids)['rows'], 'value'));
+        $this->assertSame([], nl_query_builder::run($spec, $courseids, time() - YEARSECS)['rows']);
 
         assign_capability(
             'local/aibridge:useai',

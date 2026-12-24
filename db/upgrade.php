@@ -32,8 +32,17 @@ declare(strict_types=1);
  * @return bool
  */
 function xmldb_local_aibridge_upgrade($oldversion) {
+    global $DB;
+
     // Automatically generated Moodle v5.0.0 release upgrade line.
     // Put any upgrade step following this.
+
+    if ($oldversion < 2026122301) {
+        // Questions in plain language were cached with the names they contained.
+        $DB->delete_records('local_aibridge_cache', ['purpose' => 'nl_query']);
+        cache_helper::purge_by_definition('local_aibridge', 'semantic');
+        upgrade_plugin_savepoint(true, 2026122301, 'local', 'aibridge');
+    }
 
     return true;
 }

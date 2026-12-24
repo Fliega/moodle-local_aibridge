@@ -23,7 +23,7 @@ external function ──► jobs (ad hoc task, for drafts)        ask_tutor (syn
                                    9 audit row + ai_content_generated event
 ```
 
-- **What the model sees.** The scrubbed prompt only, as long as the setting *scrubber* is on. The scrubber knows the participants of the course (students and staff), their aliases (first name, last name, "Ms Müller"), e-mail addresses and ID numbers, plus configurable profile fields and regular expressions. Each person gets one token for the whole request, so the model can still refer to them consistently.
+- **What the model sees.** The scrubbed prompt only, as long as the setting *scrubber* is on. The scrubber knows the participants of the course (students and staff), their aliases (first name, last name, "Ms Müller"), e-mail addresses and ID numbers, plus configurable profile fields and regular expressions. Each person gets one token for the whole request, so the model can still refer to them consistently. Analytics questions about a category or the whole site have no participants, so names in the question that belong to an account of the site are recognised instead.
 - **What comes back.** Tokens in the answer are replaced inside Moodle. In answers for teachers, an alias comes back as the full name. In answers of the tutor, names come back as the learner typed them.
 - **Cache.** Only scrubbed prompts and answers are cached, keyed by purpose, mode, model, context and the normalised prompt. Personal drafts (check-in messages) are never cached.
 - **Network.** Requests go through `\core\http_client` with Moodle's blocked hosts and ports. Cloud metadata addresses are always blocked. Private model servers must be listed under Allowed hosts. Timeouts and an 8 MB response cap apply. Error messages are stripped of credentials before they are logged.
@@ -76,7 +76,7 @@ One row per course, learner, activity, activity type and hour, with event and wr
 
 | Measure | How |
 |---|---|
-| Recognised personal data replaced in prompts | Scrubber before every call, if the setting is on (default). Names of people who are not enrolled in the course and phone numbers without an international prefix are not recognised; add patterns for them. In analytics questions in plain language, names are not replaced |
+| Recognised personal data replaced in prompts | Scrubber before every call, if the setting is on (default). Names of people who are not enrolled in the course and phone numbers without an international prefix are not recognised; add patterns for them. Analytics questions about a category or the site are searched for names of accounts on the site |
 | No ids outside Moodle | `pseudonym = HMAC-SHA256("user:" + id, site secret)`, 32 hex characters, in Kafka, stores and Parquet |
 | No small groups in reports | Cells, rows and stages describing fewer than k learners (default 5) are suppressed |
 | No exact counts if wanted | Laplace noise with the configured epsilon on heatmap counts |

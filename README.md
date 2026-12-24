@@ -80,7 +80,7 @@ The images show the interface with invented data.
 | Moodle | 5.0 to 5.3 LTS |
 | PHP | 8.2 or later, as required by the Moodle release |
 | Databases | PostgreSQL and MariaDB (tested), MySQL |
-| Release | 1.0.1 (stable) |
+| Release | 1.0.2 (stable) |
 | Dependencies | None for the analytics. AI features need an OpenAI-compatible endpoint or a configured Moodle AI provider. |
 
 Optional PHP extensions: `rdkafka` (Kafka), `pdo_pgsql` (TimescaleDB) and `mongodb` (MongoDB). ClickHouse and S3 are
@@ -152,6 +152,7 @@ The functions are AJAX functions for the pages of the plugin and need a login se
 - **Data sent to the model:** the prompt with the selected course text, the topic or the question of the learner. For
   check-in drafts it also contains activity figures and missed deadlines. Names of enrolled people, email addresses, ID
   numbers, IP addresses, phone numbers with an international prefix and configured fields are replaced by tokens.
+  Analytics questions about a category or the site are searched for names of accounts on the site.
 - **Where the data goes:** to the configured endpoint or the Moodle AI provider. With a hosted service, prompts leave the
   infrastructure of the institution. With a self-hosted model they do not.
 - **Data sent to external stores:** pseudonyms instead of user ids, names or IP addresses. Pseudonymous data remains
@@ -166,10 +167,12 @@ figures.
 ## Known limitations
 
 - The replacement of personal data depends on patterns and the list of enrolled people. Names of other people and unusual
-  formats are not recognised, and in analytics questions in plain language, names are not replaced at all. Additional
-  patterns can be configured.
-- Model output can be wrong, so drafts have to be reviewed. The tutor is instructed not to give solutions, but the plugin
-  does not compare its answers with a solution.
+  formats are not recognised. In analytics questions about a category or the site, a single name written in lower case or
+  at the start of the question is not recognised either. Additional patterns can be configured.
+- Model output can be wrong, so drafts have to be reviewed. The tutor is instructed not to give solutions. In
+  lessons, its replies are also compared with the right answers of short answer, multiple choice and numerical questions the
+  learner has not solved yet. A reply that contains such an answer is replaced, also when it is an ordinary term.
+  A paraphrased solution, and solutions in other activities, are not recognised.
 - The rubric evaluator exists as a mode, but there is no page for grading drafts of individual submissions.
 - Kafka topics cannot be created by the plugin, because the PHP extension has no administration interface.
 - The rate limit is approximate on sites with several web nodes and no shared application cache.

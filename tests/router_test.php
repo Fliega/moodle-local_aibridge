@@ -31,6 +31,8 @@ use local_aibridge\client\router;
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_aibridge\client\router
+ * @covers     \local_aibridge\privacy\name_finder
+ * @covers     \local_aibridge\context\solutions
  * @covers     \local_aibridge\privacy\scrubber
  * @covers     \local_aibridge\cache\semantic_cache
  */
@@ -256,5 +258,85 @@ final class router_test extends \advanced_testcase {
         ), ['secrets' => ['mitochondria']]);
         $this->assertSame('rejected', $result['status']);
         $this->assertSame(get_string('guardrailfallback', 'local_aibridge'), $result['text']);
+    }
+
+    /**
+     * Names in analytics questions do not reach the model, neither in a course nor in a category.
+     */
+    public function test_plain_language_query_hides_names(): void {
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator();
+        $category = $gen->create_category();
+        $course = $gen->create_course(['category' => $category->id]);
+        $gen->create_and_enrol($course, 'student', ['firstname' => 'Lena', 'lastname' => 'Müller']);
+        $gen->create_user(['firstname' => 'Robin', 'lastname' => 'Day']);
+        $client = $this->echo_client();
+        router::set_client_for_testing('mock', $client);
+
+        $this->setUser($gen->create_and_enrol($course, 'editingteacher'));
+        external\nl_query::execute(\context_course::instance($course->id)->id, 'How active was Lena Müller per day?');
+        $this->assertStringNotContainsString('Müller', $client->prompts[0]);
+        $this->assertStringNotContainsString('Lena', $client->prompts[0]);
+        $this->assertStringContainsString('How active was [STUDENT_1] per day?', $client->prompts[0]);
+
+        $this->setAdminUser();
+        $categoryid = \context_coursecat::instance($category->id)->id;
+        external\nl_query::execute($categoryid, 'How active was Müller per day?');
+        $this->assertStringNotContainsString('Müller', $client->prompts[1]);
+        $this->assertStringContainsString('per day?', $client->prompts[1]);
+        external\nl_query::execute($categoryid, 'lena müller: how many events?');
+        $this->assertStringNotContainsStringIgnoringCase('müller', $client->prompts[2]);
+        $this->assertStringNotContainsStringIgnoringCase('lena', $client->prompts[2]);
+    }
+
+    /**
+     * A tutor reply that contains the right answer of a lesson question is not shown.
+     */
+    public function test_tutor_hides_lesson_answers(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $gen = $this->getDataGenerator();
+        $course = $gen->create_course();
+        $student = $gen->create_and_enrol($course, 'student');
+        $lesson = $gen->create_module('lesson', ['course' => $course->id, 'name' => 'Parts of the cell']);
+        $page = $gen->get_plugin_generator('mod_lesson')->create_question_multichoice($lesson, [
+            'answer_editor' => [
+                ['text' => '<p>Mitochondria</p>', 'format' => FORMAT_HTML],
+                ['text' => '<p>Ribosomes</p>', 'format' => FORMAT_HTML],
+            ],
+            'jumpto' => [LESSON_NEXTPAGE, LESSON_THISPAGE],
+            'score' => [1, 0],
+        ]);
+        $cm = get_fast_modinfo($course)->get_cm($lesson->cmid);
+        $this->assertSame(['Mitochondria'], context\solutions::from_cm($cm, (int)$student->id));
+        $other = $gen->create_module('page', ['course' => $course->id]);
+        $this->assertSame([], context\solutions::from_cm(get_fast_modinfo($course)->get_cm($other->cmid), (int)$student->id));
+
+        $this->setUser($student);
+        set_config('tutorenabled', 1, 'local_aibridge');
+        router::set_client_for_testing('mock', $this->echo_client());
+        $leak = external\ask_tutor::execute((int)$lesson->cmid, 'Is it the mitochondria?');
+        $this->assertSame('rejected', $leak['status']);
+        $this->assertStringNotContainsStringIgnoringCase('mitochondria', $leak['answer']);
+        $harmless = external\ask_tutor::execute((int)$lesson->cmid, 'Is it the ribosomes?');
+        $this->assertSame('ok', $harmless['status']);
+
+        // Words of the title are no secret, and neither is an answer the learner has found.
+        $DB->set_field('lesson_answers', 'answer', 'Cell', ['pageid' => $page->id, 'jumpto' => LESSON_NEXTPAGE]);
+        $this->assertSame([], context\solutions::from_cm($cm, (int)$student->id));
+        $DB->set_field('lesson_answers', 'answer', 'Mitochondria', ['pageid' => $page->id, 'jumpto' => LESSON_NEXTPAGE]);
+        $DB->insert_record('lesson_attempts', (object)['lessonid' => $lesson->id, 'pageid' => $page->id,
+            'userid' => $student->id, 'answerid' => 0, 'retry' => 0, 'correct' => 1, 'useranswer' => '', 'timeseen' => time()]);
+        $this->assertSame([], context\solutions::from_cm($cm, (int)$student->id));
+    }
+
+    /**
+     * An answer counts as given away only as a whole word.
+     */
+    public function test_answer_check_uses_whole_words(): void {
+        $check = static fn(string $text) => guardrails\modes::check(guardrails\modes::SOCRATIC, $text, ['cell'])['ok'];
+        $this->assertTrue($check('What does cellular mean?'));
+        $this->assertFalse($check('Could it be a cell?'));
     }
 }
