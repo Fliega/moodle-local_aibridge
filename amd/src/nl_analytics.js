@@ -25,9 +25,8 @@
  */
 
 
-import Notification from 'core/notification';
-import Pending from 'core/pending';
-import {el, empty, fill, num, percent, call, strings} from 'local_aibridge/util';
+import {callAi, showError} from 'local_aibridge/policy';
+import {el, empty, fill, num, percent, strings} from 'local_aibridge/util';
 
 const KEYS = ['answer', 'value', 'change', 'previous', 'querythatran', 'nlnorows', 'groupssuppressed', 'nlinvalid', 'working',
     'aidisclosureshort', 'group'];
@@ -48,19 +47,20 @@ export const init = async(form, output, contextid) => {
             form.elements.question.focus();
             return;
         }
-        const pending = new Pending('local_aibridge/nl');
         const button = form.querySelector('button[type="submit"]');
         button.disabled = true;
         output.replaceChildren(empty(str.working));
-        call('local_aibridge_nl_query', {contextid, question})
+        callAi('local_aibridge_nl_query', {contextid, question})
             .then((result) => {
                 show(output, result, str);
                 return;
             })
-            .catch(Notification.exception)
+            .catch((err) => {
+                output.replaceChildren();
+                showError(err);
+            })
             .finally(() => {
                 button.disabled = false;
-                pending.resolve();
             });
     });
 };

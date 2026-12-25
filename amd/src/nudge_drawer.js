@@ -30,6 +30,7 @@ import Pending from 'core/pending';
 import {add as addToast} from 'core/toast';
 import {el, empty, fill, num, call} from 'local_aibridge/util';
 import {wait} from 'local_aibridge/job';
+import {callAi, showError} from 'local_aibridge/policy';
 
 /**
  * Renders the alert list.
@@ -112,10 +113,10 @@ const open = (root, alert, str, opts, opener) => {
         if (action === 'close-drawer') {
             close();
         } else if (action === 'draft') {
-            const pending = new Pending('local_aibridge/draft');
             busy(true);
             text.setAttribute('aria-busy', 'true');
-            call('local_aibridge_draft_nudge', {alertid: alert.id})
+            callAi('local_aibridge_draft_nudge', {alertid: alert.id})
+                // Only the request counts as pending: the draft itself comes from a background task.
                 .then(({jobid}) => wait(jobid))
                 .then((result) => {
                     text.value = result.message || '';
@@ -124,11 +125,10 @@ const open = (root, alert, str, opts, opener) => {
                     addToast(str.draftready);
                     return;
                 })
-                .catch(Notification.exception)
+                .catch(showError)
                 .finally(() => {
                     busy(false);
                     text.removeAttribute('aria-busy');
-                    pending.resolve();
                 });
         } else if (action === 'send' || action === 'dismiss') {
             if (action === 'send' && text.value.trim() === '') {

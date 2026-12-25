@@ -23,10 +23,10 @@
  */
 
 import Notification from 'core/notification';
-import Pending from 'core/pending';
 import {add as addToast} from 'core/toast';
-import {el, empty, fill, call, strings} from 'local_aibridge/util';
+import {el, empty, fill, strings} from 'local_aibridge/util';
 import {wait} from 'local_aibridge/job';
+import {callAi, showError} from 'local_aibridge/policy';
 
 const KEYS = ['queued', 'running', 'draftready', 'questionsfound', 'problemsfound', 'criteriafound', 'copied', 'repairednote',
     'cachednote', 'redactednote', 'nosource'];
@@ -63,14 +63,12 @@ export const init = async(courseid) => {
             request.elements.text.focus();
             return;
         }
-        const pending = new Pending('local_aibridge/studio');
         const button = request.querySelector('button[type="submit"]');
         button.disabled = true;
         save.hidden = true;
         status.replaceChildren(spinner(str.queued));
         // Only the request counts as pending: the draft itself comes from a background task.
-        call('local_aibridge_generate_content', args)
-            .finally(() => pending.resolve())
+        callAi('local_aibridge_generate_content', args)
             .then(({jobid}) => {
                 save.elements.jobid.value = jobid;
                 return wait(jobid, (state) => status.replaceChildren(spinner(str[state] || str.running)));
@@ -82,7 +80,7 @@ export const init = async(courseid) => {
             })
             .catch((err) => {
                 status.replaceChildren();
-                Notification.exception(err);
+                showError(err);
             })
             .finally(() => {
                 button.disabled = false;

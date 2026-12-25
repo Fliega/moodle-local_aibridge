@@ -22,9 +22,8 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import Notification from 'core/notification';
-import Pending from 'core/pending';
-import {el, call, strings} from 'local_aibridge/util';
+import {callAi, showError} from 'local_aibridge/policy';
+import {el, strings} from 'local_aibridge/util';
 
 /**
  * Wires the panel.
@@ -62,13 +61,12 @@ export const init = async(cmid) => {
         if (!question) {
             return;
         }
-        const pending = new Pending('local_aibridge/tutor');
         form.querySelector('button[type="submit"]').disabled = true;
         log.append(el('p', {'class': 'mb-1'}, [el('strong', {text: str.you + ': '}), question]));
         const waiting = el('p', {'class': 'mb-1 text-body-secondary', text: str.thinking});
         log.append(waiting);
         form.elements.question.value = '';
-        call('local_aibridge_ask_tutor', {cmid, question, mode: form.elements.hint.checked ? 'hint_only' : 'socratic_tutor'})
+        callAi('local_aibridge_ask_tutor', {cmid, question, mode: form.elements.hint.checked ? 'hint_only' : 'socratic_tutor'})
             .then((result) => {
                 waiting.replaceWith(el('div', {'class': 'mb-2'}, [
                     el('p', {'class': 'mb-0'}, [el('strong', {text: str.tutor + ': '}), result.answer]),
@@ -78,12 +76,11 @@ export const init = async(cmid) => {
             })
             .catch((err) => {
                 waiting.remove();
-                Notification.exception(err);
+                showError(err);
             })
             .finally(() => {
                 form.querySelector('button[type="submit"]').disabled = false;
                 log.scrollTop = log.scrollHeight;
-                pending.resolve();
             });
     });
 };

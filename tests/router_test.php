@@ -35,6 +35,8 @@ use local_aibridge\client\router;
  * @covers     \local_aibridge\context\solutions
  * @covers     \local_aibridge\privacy\scrubber
  * @covers     \local_aibridge\cache\semantic_cache
+ * @covers     \local_aibridge\local\policy
+ * @covers     \local_aibridge\local\jobs
  */
 final class router_test extends \advanced_testcase {
     /**
@@ -43,6 +45,7 @@ final class router_test extends \advanced_testcase {
     protected function tearDown(): void {
         router::set_client_for_testing('mock', null);
         router::set_client_for_testing('openai', null);
+        router::set_client_for_testing('core_ai', null);
         parent::tearDown();
     }
 
@@ -73,6 +76,112 @@ final class router_test extends \advanced_testcase {
                 return ['ok' => true, 'message' => ''];
             }
         };
+    }
+
+    /**
+     * Accepts the AI usage policy for a person.
+     *
+     * @param int $userid
+     */
+    private function accept_policy(int $userid): void {
+        \core_ai\manager::user_policy_accepted($userid, \context_system::instance()->id);
+    }
+
+    /**
+     * Error code of a call, or an empty string when it works.
+     *
+     * @param callable $call
+     * @return string
+     */
+    private function error_code(callable $call): string {
+        try {
+            $call();
+            return '';
+        } catch (\moodle_exception $e) {
+            return $e->errorcode;
+        }
+    }
+
+    /**
+     * Without an accepted AI policy nothing is sent, neither to a configured endpoint nor to the Moodle AI provider.
+     */
+    public function test_policy_on_every_backend(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator();
+        $course = $gen->create_course();
+        $page = $gen->create_module('page', ['course' => $course->id]);
+        $contextid = \context_course::instance($course->id)->id;
+        set_config('tutorenabled', 1, 'local_aibridge');
+        set_config('ratelimit', 2, 'local_aibridge');
+        foreach (['openai', 'core_ai'] as $backend) {
+            set_config('backend', $backend, 'local_aibridge');
+            $client = $this->echo_client();
+            router::set_client_for_testing($backend, $client);
+            $student = $gen->create_and_enrol($course, 'student');
+            $teacher = $gen->create_and_enrol($course, 'editingteacher');
+            $tutor = static fn() => external\ask_tutor::execute((int)$page->cmid, 'Why is that?');
+            $query = static fn() => external\nl_query::execute($contextid, 'How active was the course?');
+            $draft = static fn() => external\generate_content::execute((int)$course->id, 'summary', 0, 'Some text');
+
+            $this->setUser($student);
+            // Refused requests do not use up the hourly limit.
+            $this->assertSame(['errorpolicy', 'errorpolicy', 'errorpolicy'], array_map(
+                fn($call) => $this->error_code($call),
+                [$tutor, $tutor, $tutor]
+            ), $backend);
+            $this->setUser($teacher);
+            $this->assertSame('errorpolicy', $this->error_code($query), $backend);
+            $this->assertSame('errorpolicy', $this->error_code($draft), $backend);
+            $this->assertSame([], $client->prompts, $backend);
+            $this->assertSame(0, $DB->count_records('local_aibridge_jobs', ['userid' => $teacher->id]));
+
+            // The acceptance of one person does not count for another.
+            $this->accept_policy((int)$student->id);
+            $this->assertSame('errorpolicy', $this->error_code($query), $backend);
+            $this->setUser($student);
+            $this->assertSame('', $this->error_code($tutor), $backend);
+            $this->accept_policy((int)$teacher->id);
+            $this->setUser($teacher);
+            $this->assertSame('', $this->error_code($query), $backend);
+            $this->assertSame('', $this->error_code($draft), $backend);
+            $this->assertCount(2, $client->prompts, $backend);
+        }
+    }
+
+    /**
+     * A draft that waits in the background is not sent when the acceptance is missing at that moment.
+     */
+    public function test_policy_when_job_runs(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $this->setUser($teacher);
+        $client = $this->echo_client();
+        router::set_client_for_testing('mock', $client);
+        router::set_client_for_testing('openai', $client);
+        $jobid = external\generate_content::execute((int)$course->id, 'summary', 0, 'Some text')['jobid'];
+        // The site moves from the mock to a real model while the job waits.
+        set_config('backend', 'openai', 'local_aibridge');
+        $this->expectOutputRegex('/AI usage policy/');
+        local\jobs::run($jobid);
+        $this->assertSame('failed', $DB->get_field('local_aibridge_jobs', 'status', ['id' => $jobid]));
+        $this->assertSame([], $client->prompts);
+    }
+
+    /**
+     * The mock needs no acceptance, unless a real backend stands in for it.
+     */
+    public function test_policy_with_mock(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $run = static fn() => router::run(new request('nudge', [['role' => 'user', 'content' => 'Hello']]));
+        $this->assertSame('', $this->error_code($run));
+        set_config('fallbackbackend', 'openai', 'local_aibridge');
+        $this->assertSame('errorpolicy', $this->error_code($run));
+        $this->accept_policy((int)get_admin()->id);
+        $this->assertSame('', $this->error_code($run));
     }
 
     /**
@@ -133,6 +242,7 @@ final class router_test extends \advanced_testcase {
     public function test_fallback(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
+        $this->accept_policy((int)get_admin()->id);
         set_config('backend', 'openai', 'local_aibridge');
         set_config('fallbackbackend', 'mock', 'local_aibridge');
         router::set_client_for_testing('openai', new class implements client_interface {
