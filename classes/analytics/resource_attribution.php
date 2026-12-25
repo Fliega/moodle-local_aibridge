@@ -77,7 +77,7 @@ final class resource_attribution {
             }
             $a = array_sum($with) / count($with);
             $b = array_sum($without) / count($without);
-            $out[] = ['cmid' => $cmid, 'name' => $modinfo->cms[$cmid]->get_formatted_name(),
+            $out[] = ['cmid' => $cmid, 'name' => $modinfo->cms[$cmid]->get_formatted_name(['escape' => false]),
                 'modname' => $modinfo->cms[$cmid]->modname, 'users' => count($with), 'nonusers' => count($without),
                 'withgrade' => round($a, 3), 'withoutgrade' => round($b, 3), 'uplift' => round($a - $b, 3)];
         }

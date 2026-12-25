@@ -57,7 +57,7 @@ final class rubric_parser {
                 $errors[] = 'criterion ' . ($i + 1) . ' is not an object';
                 continue;
             }
-            $description = trim((string)($raw['description'] ?? $raw['criterion'] ?? $raw['name'] ?? $raw['title'] ?? ''));
+            $description = json_repair::text($raw['description'] ?? $raw['criterion'] ?? $raw['name'] ?? $raw['title'] ?? '');
             $levels = [];
             foreach ((array)($raw['levels'] ?? $raw['scale'] ?? []) as $key => $level) {
                 if (!is_array($level)) {
@@ -66,7 +66,7 @@ final class rubric_parser {
                     $repaired = true;
                 }
                 $score = $level['score'] ?? $level['points'] ?? $level['value'] ?? null;
-                $definition = trim((string)($level['definition'] ?? $level['description'] ?? $level['label'] ?? ''));
+                $definition = json_repair::text($level['definition'] ?? $level['description'] ?? $level['label'] ?? '');
                 if (!is_numeric($score) || $definition === '') {
                     continue;
                 }

@@ -126,4 +126,36 @@ final class analytics_test extends \advanced_testcase {
             $this->assertGreaterThan(-0.0001, k_anonymity::noise(1.0, 0.5));
         }
     }
+
+    /**
+     * Only the rows that are returned get a name, whatever the number of activities.
+     */
+    public function test_nl_labels_are_plain_and_cheap(): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('mink', 1, 'local_aibridge');
+        $gen = $this->getDataGenerator();
+        $plugin = $gen->get_plugin_generator('local_aibridge');
+        $courseids = [];
+        for ($i = 0; $i < 12; $i++) {
+            $course = $gen->create_course(['shortname' => 'A & B ' . $i]);
+            $courseids[] = (int)$course->id;
+            $user = $gen->create_and_enrol($course, 'student');
+            $plugin->create_metric(['courseid' => $course->id, 'userid' => $user->id, 'events' => 4]);
+        }
+        $this->setAdminUser();
+        $spec = fn(int $limit) => nl_query_builder::validate(
+            ['metric' => 'events', 'groupby' => 'course', 'limit' => $limit]
+        )['spec'];
+        $reads = [];
+        foreach ([1, 10] as $limit) {
+            $start = $DB->perf_get_reads();
+            $rows = nl_query_builder::run($spec($limit), $courseids)['rows'];
+            $reads[] = $DB->perf_get_reads() - $start;
+            $this->assertCount($limit, $rows);
+            $this->assertStringStartsWith('A & B ', $rows[0]['label']);
+        }
+        $this->assertLessThanOrEqual($reads[0], $reads[1]);
+        $this->assertNull(nl_query_builder::validate(['metric' => ['events']])['spec']);
+    }
 }

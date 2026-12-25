@@ -234,7 +234,7 @@ final class router {
                     throw new \moodle_exception('errorempty', 'local_aibridge');
                 }
                 return $response;
-            } catch (\Exception $e) {
+            } catch (\Throwable $e) {
                 debugging('local_aibridge backend ' . $name . ' failed: ' . http::sanitise($e->getMessage()), DEBUG_DEVELOPER);
             }
         }
@@ -255,7 +255,7 @@ final class router {
         try {
             $vectors = self::client($backend)->embed([semantic_cache::normalise($prompt)]);
             return $vectors[0] ?? null;
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             // A missing embedding only costs the semantic lookup, never the call.
             return null;
         }

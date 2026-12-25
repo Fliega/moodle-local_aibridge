@@ -54,8 +54,16 @@ final class engagement {
             $sql .= ' AND m.activitytype = :type';
             $params['type'] = $type;
         }
-        if (!empty($filters['groupid']) && !isset($filters['userids'])) {
-            $filters['userids'] = self::learners($courseid, (int)$filters['groupid']);
+        if (!isset($filters['userids'])) {
+            // Only learners: the clicks of teachers would distort every figure.
+            [$learnersql, $learnerparams] = get_enrolled_sql(
+                \context_course::instance($courseid),
+                'mod/quiz:attempt',
+                (int)($filters['groupid'] ?? 0),
+                true
+            );
+            $sql .= " AND m.userid IN ($learnersql)";
+            $params += $learnerparams;
         }
         if (!empty($filters['cmid'])) {
             $sql .= ' AND m.cmid = :cmid';
@@ -205,8 +213,8 @@ final class engagement {
             if ($outcome === null) {
                 continue;
             }
-            $out[] = ['cmid' => (int)$cmid, 'name' => $cm->get_formatted_name(), 'modname' => $cm->modname,
-                'url' => $cm->url ? $cm->url->out(false) : '', 'learners' => $learners,
+            $out[] = ['cmid' => (int)$cmid, 'name' => $cm->get_formatted_name(['escape' => false]),
+                'modname' => $cm->modname, 'url' => $cm->url ? $cm->url->out(false) : '', 'learners' => $learners,
                 'effort' => round((int)$row->events / $learners, 1), 'success' => round($outcome, 3)];
         }
         $efforts = array_column($out, 'effort');
@@ -286,7 +294,7 @@ final class engagement {
             ['u' => $userid, 'c' => $courseid, 'since' => $since, 'now' => $now]
         );
         foreach ($assigns as $a) {
-            $names[] = format_string($a->name);
+            $names[] = format_string($a->name, true, ['escape' => false]);
         }
         $quizzes = $DB->get_records_sql(
             "SELECT q.id, q.name
@@ -296,7 +304,7 @@ final class engagement {
             ['u' => $userid, 'c' => $courseid, 'since' => $since, 'now' => $now]
         );
         foreach ($quizzes as $q) {
-            $names[] = format_string($q->name);
+            $names[] = format_string($q->name, true, ['escape' => false]);
         }
         return array_slice($names, 0, 5);
     }

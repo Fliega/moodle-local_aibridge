@@ -41,7 +41,7 @@ $summary = $DB->get_records_sql("SELECT purpose, COUNT(1) AS calls, SUM(cached) 
                                GROUP BY purpose ORDER BY purpose", [time() - 30 * DAYSECS]);
 
 $userids = array_filter(array_unique(array_map(static fn($r) => (int)$r->userid, $rows)));
-$users = $userids ? user_get_users_by_id($userids) : [];
+$users = $userids ? $DB->get_records_list('user', 'id', $userids) : [];
 
 echo $OUTPUT->header();
 echo $OUTPUT->render_from_template('local_aibridge/audit_log', [
@@ -57,7 +57,7 @@ echo $OUTPUT->render_from_template('local_aibridge/audit_log', [
         'latency' => format_float((int)$r->latencyms / 1000, 2),
         'editratio' => $r->editratio === null ? '' : round((float)$r->editratio * 100) . ' %',
         'context' => ($ctx = context::instance_by_id((int)$r->contextid, IGNORE_MISSING))
-            ? $ctx->get_context_name(false, true) : '',
+            ? $ctx->get_context_name(false, true, false) : '',
     ], $rows)),
 ]);
 echo $OUTPUT->paging_bar($total, $page, $perpage, $url);

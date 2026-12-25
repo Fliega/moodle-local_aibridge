@@ -41,7 +41,7 @@ class ask_tutor extends external_api {
     public static function execute_parameters(): external_function_parameters {
         return new external_function_parameters([
             'cmid' => new external_value(PARAM_INT, 'Activity the question is about'),
-            'question' => new external_value(PARAM_TEXT, 'The question'),
+            'question' => new external_value(PARAM_RAW, 'The question'),
             'mode' => new external_value(PARAM_ALPHAEXT, 'socratic_tutor or hint_only', VALUE_DEFAULT, 'socratic_tutor'),
         ]);
     }
@@ -104,7 +104,7 @@ class ask_tutor extends external_api {
      */
     public static function execute_returns(): external_single_structure {
         return new external_single_structure([
-            'answer' => new external_value(PARAM_TEXT, 'Tutor reply'),
+            'answer' => new external_value(PARAM_RAW, 'Tutor reply'),
             'status' => new external_value(PARAM_ALPHA, 'ok or rejected'),
             'disclosure' => new external_value(PARAM_TEXT, 'AI disclosure text'),
         ]);

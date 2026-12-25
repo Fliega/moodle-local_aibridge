@@ -109,7 +109,7 @@ final class jobs {
             );
             $DB->update_record('local_aibridge_jobs', (object)['id' => $job->id, 'status' => 'done', 'auditid' => $auditid,
                 'result' => json_encode($result, JSON_UNESCAPED_UNICODE), 'timemodified' => time()]);
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             $DB->update_record('local_aibridge_jobs', (object)['id' => $job->id, 'status' => 'failed',
                 'error' => \core_text::substr(\local_aibridge\client\http::sanitise($e->getMessage()), 0, 255),
                 'timemodified' => time()]);
@@ -258,7 +258,7 @@ final class jobs {
         // The scrubber turns the first name into the learner token and back, so the model never sees it.
         $call = router::run(prompts::nudge(
             $user->firstname . ' ' . $user->lastname,
-            format_string($course->fullname),
+            format_string($course->fullname, true, ['escape' => false]),
             $facts,
             $context->id
         ), $options + ['nocache' => true]);

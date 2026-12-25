@@ -55,7 +55,8 @@ if (groups_get_course_groupmode($course) != NOGROUPS) {
     $all = has_capability('moodle/site:accessallgroups', $context) ? groups_get_all_groups($course->id)
         : groups_get_all_groups($course->id, $USER->id);
     foreach ($all as $group) {
-        $groups[] = ['id' => (int)$group->id, 'name' => format_string($group->name, true, ['context' => $context])];
+        $groups[] = ['id' => (int)$group->id, 'name' => format_string($group->name, true, ['context' => $context,
+            'escape' => false])];
     }
 }
 $cansend = has_capability('local/aibridge:sendnudges', $context);

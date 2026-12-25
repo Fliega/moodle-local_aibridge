@@ -178,4 +178,14 @@ final class json_repair {
         $json = preg_replace('/,\s*"[^"]*"\s*:?\s*$|[,:]\s*$/', '', $json) ?? $json;
         return $json . implode('', array_reverse($stack));
     }
+
+    /**
+     * A decoded value as trimmed text. Models sometimes answer with a list or an object where text belongs.
+     *
+     * @param mixed $value
+     * @return string Empty when the value is not a single value.
+     */
+    public static function text(mixed $value): string {
+        return is_scalar($value) ? trim((string)$value) : '';
+    }
 }

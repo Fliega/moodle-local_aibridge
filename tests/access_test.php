@@ -342,4 +342,22 @@ final class access_test extends \advanced_testcase {
         $this->assertFalse($root->locate('local_aibridge_audit')->check_access());
         $this->assertNull($root->locate('local_aibridge_ai'));
     }
+
+    /**
+     * The clicks of teachers count neither in the summary nor in the heatmap.
+     */
+    public function test_teachers_are_not_counted(): void {
+        $setup = $this->separate_groups();
+        $plugin = $this->getDataGenerator()->get_plugin_generator('local_aibridge');
+        foreach ([$setup->lead, $setup->tutor] as $user) {
+            $plugin->create_metric(['courseid' => $setup->course->id, 'userid' => $user->id, 'events' => 50, 'writes' => 9]);
+        }
+        $this->setUser($setup->lead);
+        $summary = $this->widget($setup->course, 'summary');
+        $this->assertSame([6, 6, 24], [$summary['learners'], $summary['active'], $summary['events']]);
+        $this->assertSame(24, array_sum(array_map(
+            static fn($day) => array_sum(array_column($day, 'events')),
+            $this->widget($setup->course, 'heatmap')['cells']
+        )));
+    }
 }

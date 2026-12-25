@@ -160,7 +160,7 @@ final class dashboard {
         foreach ($modinfo->get_instances_of('quiz') as $cm) {
             if ($cm->uservisible && has_capability('mod/quiz:viewreports', $cm->context)) {
                 $quizzes[(int)$cm->instance] = ['quizid' => (int)$cm->instance, 'cmid' => (int)$cm->id,
-                    'name' => $cm->get_formatted_name()];
+                    'name' => $cm->get_formatted_name(['escape' => false])];
             }
         }
         if (!$quizzes) {
@@ -186,13 +186,12 @@ final class dashboard {
      * @return array
      */
     private static function quiz_stats(int $quizid, ?array $userids): array {
-        global $DB;
         $stats = psychometrics::quiz($quizid, $userids);
         if ($stats['attempts'] < \local_aibridge\local\config::int('mink')) {
             return ['attempts' => $stats['attempts'], 'toofew' => true, 'items' => []];
         }
         foreach ($stats['items'] as &$item) {
-            $item['name'] = format_string((string)$DB->get_field('question', 'name', ['id' => $item['questionid']]));
+            $item['name'] = format_string((string)$item['name'], true, ['escape' => false]);
         }
         unset($item);
         return $stats;

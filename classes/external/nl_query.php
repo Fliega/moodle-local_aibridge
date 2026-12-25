@@ -41,7 +41,7 @@ class nl_query extends external_api {
     public static function execute_parameters(): external_function_parameters {
         return new external_function_parameters([
             'contextid' => new external_value(PARAM_INT, 'Course or category context'),
-            'question' => new external_value(PARAM_TEXT, 'The question'),
+            'question' => new external_value(PARAM_RAW, 'The question'),
         ]);
     }
 

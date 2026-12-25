@@ -81,11 +81,11 @@ final class nl_query_builder {
                 $errors[] = 'unknown key ' . clean_param((string)$key, PARAM_ALPHANUMEXT);
             }
         }
-        $metric = (string)($spec['metric'] ?? 'events');
+        $metric = \local_aibridge\parser\json_repair::text($spec['metric'] ?? 'events');
         if (!in_array($metric, self::METRICS, true)) {
             $errors[] = 'unknown metric';
         }
-        $groupby = (string)($spec['groupby'] ?? 'none');
+        $groupby = \local_aibridge\parser\json_repair::text($spec['groupby'] ?? 'none');
         if (!in_array($groupby, self::GROUPS, true)) {
             $errors[] = 'unknown groupby';
         }
@@ -148,7 +148,7 @@ final class nl_query_builder {
         $sortkey = $spec['compare'] ? 'change' : 'value';
         usort($rows, static fn($a, $b) => $spec['order'] === 'asc' ? ($a[$sortkey] ?? 0) <=> ($b[$sortkey] ?? 0)
             : ($b[$sortkey] ?? 0) <=> ($a[$sortkey] ?? 0));
-        return ['rows' => array_slice(self::label($rows, $spec['groupby']), 0, $spec['limit']), 'suppressed' => $suppressed,
+        return ['rows' => self::label(array_slice($rows, 0, $spec['limit']), $spec['groupby']), 'suppressed' => $suppressed,
             'spec' => $spec];
     }
 
@@ -217,10 +217,12 @@ final class nl_query_builder {
      */
     private static function label(array $rows, string $groupby): array {
         global $DB;
+        $courses = $groupby === 'course'
+            ? $DB->get_records_list('course', 'id', array_column($rows, 'key'), '', 'id, shortname') : [];
         foreach ($rows as &$row) {
             $key = $row['key'];
             $row['label'] = match ($groupby) {
-                'course' => format_string((string)$DB->get_field('course', 'shortname', ['id' => (int)$key])),
+                'course' => format_string((string)($courses[(int)$key]->shortname ?? ''), true, ['escape' => false]),
                 'activity' => self::cm_name((int)$key),
                 'dayofweek' => get_string(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday',
                     'sunday'][(int)$key] ?? 'monday', 'calendar'),
@@ -246,7 +248,7 @@ final class nl_query_builder {
         }
         try {
             [$course, $cm] = get_course_and_cm_from_cmid($cmid);
-            return $cm->uservisible ? $cm->get_formatted_name() : (string)$cmid;
+            return $cm->uservisible ? $cm->get_formatted_name(['escape' => false]) : (string)$cmid;
         } catch (\moodle_exception $e) {
             return (string)$cmid;
         }

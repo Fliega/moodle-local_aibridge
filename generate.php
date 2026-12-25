@@ -96,11 +96,11 @@ foreach ($modinfo->get_cms() as $cm) {
         continue;
     }
     if (in_array($cm->modname, \local_aibridge\context\extractor::SUPPORTED, true)) {
-        $sources[] = ['cmid' => (int)$cm->id, 'name' => $cm->get_formatted_name(),
+        $sources[] = ['cmid' => (int)$cm->id, 'name' => $cm->get_formatted_name(['escape' => false]),
             'type' => get_string('modulename', $cm->modname)];
     }
     if ($cm->modname === 'assign' && has_capability('moodle/grade:managegradingforms', context_module::instance($cm->id))) {
-        $assignments[] = ['cmid' => (int)$cm->id, 'name' => $cm->get_formatted_name()];
+        $assignments[] = ['cmid' => (int)$cm->id, 'name' => $cm->get_formatted_name(['escape' => false])];
     }
 }
 
