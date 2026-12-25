@@ -58,7 +58,7 @@ The plugin stores hourly activity counts per student, alerts, message drafts, AI
 - Scanned PDF files without a text layer cannot be used as a source.
 - Drafts are generated in the background, so cron has to run every minute.
 - Kafka, MongoDB and TimescaleDB need additional PHP extensions.
-- The data of the plugin is not included in course backups.
+- Course backups with user data contain activity counts and alerts, but not the log of AI calls or AI drafts.
 
 ## Tags
 

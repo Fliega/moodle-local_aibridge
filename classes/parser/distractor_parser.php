@@ -49,7 +49,8 @@ final class distractor_parser {
             $textvalue = trim(strip_tags(json_repair::text($item['text'] ?? $item['distractor'] ?? '')));
             $key = \core_text::strtolower($textvalue);
             if ($textvalue === '' || in_array($key, $taken, true)) {
-                $errors[] = $textvalue === '' ? 'empty distractor' : 'duplicate of an existing option: ' . $textvalue;
+                $errors[] = $textvalue === '' ? get_string('problemdistractorempty', 'local_aibridge')
+                    : get_string('problemdistractorduplicate', 'local_aibridge', $textvalue);
                 continue;
             }
             $taken[] = $key;

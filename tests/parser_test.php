@@ -114,6 +114,7 @@ final class parser_test extends \advanced_testcase {
             '"1.5":"Partly"}},{"name":"Bad","levels":[{"definition":"only","score":1}]}]}}');
         $this->assertCount(1, $result['criteria']);
         $this->assertSame([0.0, 1.5, 3.0], array_column($result['criteria'][0]['levels'], 'score'));
+        $this->assertSame([get_string('problemcriterionlevels', 'local_aibridge', 2)], $result['errors']);
         $this->assertSame(3.0, rubric_parser::max_score($result['criteria']));
         $this->assertArrayHasKey('NEWID0', rubric_parser::to_definition($result['criteria']));
     }

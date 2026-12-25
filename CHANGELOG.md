@@ -1,6 +1,12 @@
 <!-- Copyright 2026 Fliega (https://github.com/Fliega). GNU GPL v3 or later. -->
 # Changelog
 
+## 1.0.5 (2026-12-26)
+
+- Activity counts and engagement alerts are part of course backups with user data. A restore links the counts to the restored activities and adds nothing twice. Events that wait for delivery and the log of AI calls stay out.
+- The privacy registry of Moodle shows all descriptions of the plugin. Seven texts were missing, which stopped the page with debugging switched on.
+- Messages about unreadable questions, rubrics, distractors and analytics questions can be translated.
+
 ## 1.0.4 (2026-12-25)
 
 - Engagement figures count learners only. Clicks of teachers were included before, so that more than 100 % could be active.

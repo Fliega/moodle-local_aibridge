@@ -54,6 +54,19 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
     }
 
     /**
+     * Every declared table, field and external location has a text, else the privacy registry shows an error.
+     */
+    public function test_metadata_strings(): void {
+        $collection = provider::get_metadata(new \core_privacy\local\metadata\collection('local_aibridge'));
+        $this->assertNotEmpty($collection->get_collection());
+        foreach ($collection->get_collection() as $item) {
+            foreach ([$item->get_summary(), ...array_values($item->get_privacy_fields())] as $key) {
+                $this->assertTrue(get_string_manager()->string_exists($key, 'local_aibridge'), $key);
+            }
+        }
+    }
+
+    /**
      * Contexts, users, export and deletion.
      */
     public function test_provider(): void {

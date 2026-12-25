@@ -76,7 +76,12 @@ final class analytics_test extends \advanced_testcase {
         $bad = nl_query_builder::validate(['metric' => 'events; DROP TABLE x', 'groupby' => 'm.userid', 'sql' => 'SELECT 1',
             'filters' => ['userid' => 3]]);
         $this->assertNull($bad['spec']);
-        $this->assertCount(4, $bad['errors']);
+        $this->assertEqualsCanonicalizing([
+            get_string('nlproblemkey', 'local_aibridge', 'sql'),
+            get_string('nlproblemmetric', 'local_aibridge'),
+            get_string('nlproblemgroupby', 'local_aibridge'),
+            get_string('nlproblemfilter', 'local_aibridge', 'userid'),
+        ], $bad['errors']);
     }
 
     /**

@@ -80,7 +80,7 @@ The images show the interface with invented data.
 | Moodle | 5.0 to 5.3 LTS |
 | PHP | 8.2 or later, as required by the Moodle release |
 | Databases | PostgreSQL and MariaDB (tested), MySQL |
-| Release | 1.0.4 (stable) |
+| Release | 1.0.5 (stable) |
 | Dependencies | None for the analytics. AI features need an OpenAI-compatible endpoint or a configured Moodle AI provider. |
 
 Optional PHP extensions: `rdkafka` (Kafka), `pdo_pgsql` (TimescaleDB) and `mongodb` (MongoDB). ClickHouse and S3 are
@@ -182,7 +182,7 @@ figures.
 - Use of resources is descriptive. Learners who open more material often have better results for other reasons.
 - Scanned PDF files contain no text and cannot be used as a source.
 - Log rows that are written later into days already archived stay in the database.
-- Data of the plugin is not part of course backups.
+- Course backups with user data contain activity counts and alerts. The log of AI calls, AI drafts and events that wait for delivery are not included.
 
 ## Roadmap
 
