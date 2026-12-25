@@ -59,7 +59,8 @@ final class moodle_xml_parser {
             $data = json_repair::decode($text, $jsonrepaired);
             $repaired = true;
             foreach ((array)($data['questions'] ?? $data ?? []) as $raw) {
-                [$question, $error] = is_array($raw) ? self::validate(self::from_json($raw)) : [null, 'invalid item'];
+                [$question, $error] = is_array($raw) ? self::validate(self::from_json($raw))
+                    : [null, get_string('problemitem', 'local_aibridge')];
                 if ($question) {
                     $questions[] = $question;
                 } else {
@@ -239,7 +240,7 @@ final class moodle_xml_parser {
         $q['type'] = in_array($q['type'], self::TYPES, true) ? $q['type'] : 'multichoice';
         $q['questiontext'] = trim($q['questiontext']);
         if ($q['questiontext'] === '') {
-            return [null, 'question without text'];
+            return [null, get_string('problemnotext', 'local_aibridge')];
         }
         $q['name'] = trim($q['name']) !== '' ? \core_text::substr(trim($q['name']), 0, 255)
             : \core_text::substr(trim(strip_tags($q['questiontext'])), 0, 60);
@@ -255,12 +256,12 @@ final class moodle_xml_parser {
                     return $seen[$key] = true;
                 }));
                 if (count($q['answers']) < 2) {
-                    return [null, 'fewer than two options: ' . $q['name']];
+                    return [null, get_string('problemfewoptions', 'local_aibridge', $q['name'])];
                 }
                 $positive = array_sum(array_map(static fn($a) => max(0, $a['fraction']), $q['answers']));
                 $correct = count(array_filter($q['answers'], static fn($a) => $a['fraction'] > 0));
                 if ($correct === 0) {
-                    return [null, 'no correct option: ' . $q['name']];
+                    return [null, get_string('problemnocorrect', 'local_aibridge', $q['name'])];
                 }
                 $q['single'] = $correct === 1;
                 // Scale positive fractions so they add up to 100, as Moodle requires.
@@ -278,7 +279,7 @@ final class moodle_xml_parser {
                     }
                 }
                 if ($truth === null) {
-                    return [null, 'true/false without answer: ' . $q['name']];
+                    return [null, get_string('problemnotruth', 'local_aibridge', $q['name'])];
                 }
                 $q['answers'] = [['text' => 'true', 'fraction' => $truth ? 100.0 : 0.0, 'feedback' => ''],
                     ['text' => 'false', 'fraction' => $truth ? 0.0 : 100.0, 'feedback' => '']];
@@ -286,7 +287,7 @@ final class moodle_xml_parser {
             case 'shortanswer':
                 $q['answers'] = array_values(array_filter($q['answers'], static fn($a) => $a['fraction'] > 0));
                 if (!$q['answers']) {
-                    return [null, 'short answer without accepted answer: ' . $q['name']];
+                    return [null, get_string('problemnoaccepted', 'local_aibridge', $q['name'])];
                 }
                 break;
             case 'essay':

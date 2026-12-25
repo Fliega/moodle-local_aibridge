@@ -57,7 +57,11 @@ final class gift_parser {
                 continue;
             }
             if ($raw === null) {
-                $errors[] = 'unreadable question: ' . \core_text::substr(trim($block), 0, 60);
+                $errors[] = get_string(
+                    'problemunreadable',
+                    'local_aibridge',
+                    \core_text::substr(trim($block), 0, 60)
+                );
                 continue;
             }
             [$question, $error] = moodle_xml_parser::validate($raw);

@@ -78,20 +78,20 @@ final class nl_query_builder {
         $allowed = ['metric', 'groupby', 'window', 'filters', 'compare', 'order', 'limit'];
         foreach (array_keys($spec) as $key) {
             if (!in_array($key, $allowed, true)) {
-                $errors[] = 'unknown key ' . clean_param((string)$key, PARAM_ALPHANUMEXT);
+                $errors[] = get_string('nlproblemkey', 'local_aibridge', clean_param((string)$key, PARAM_ALPHANUMEXT));
             }
         }
         $metric = \local_aibridge\parser\json_repair::text($spec['metric'] ?? 'events');
         if (!in_array($metric, self::METRICS, true)) {
-            $errors[] = 'unknown metric';
+            $errors[] = get_string('nlproblemmetric', 'local_aibridge');
         }
         $groupby = \local_aibridge\parser\json_repair::text($spec['groupby'] ?? 'none');
         if (!in_array($groupby, self::GROUPS, true)) {
-            $errors[] = 'unknown groupby';
+            $errors[] = get_string('nlproblemgroupby', 'local_aibridge');
         }
         $days = (int)(is_array($spec['window'] ?? null) ? ($spec['window']['days'] ?? 28) : ($spec['window'] ?? 28));
         if ($days < 1 || $days > self::MAX_DAYS) {
-            $errors[] = 'window out of range';
+            $errors[] = get_string('nlproblemwindow', 'local_aibridge', self::MAX_DAYS);
         }
         $filters = [];
         foreach ((array)($spec['filters'] ?? []) as $key => $value) {
@@ -100,12 +100,12 @@ final class nl_query_builder {
             } else if (in_array($key, ['cmid', 'courseid'], true) && is_numeric($value) && (int)$value > 0) {
                 $filters[$key] = (int)$value;
             } else {
-                $errors[] = 'invalid filter ' . clean_param((string)$key, PARAM_ALPHANUMEXT);
+                $errors[] = get_string('nlproblemfilter', 'local_aibridge', clean_param((string)$key, PARAM_ALPHANUMEXT));
             }
         }
         $compare = ($spec['compare'] ?? null) === 'previous_window' ? 'previous_window' : null;
         if (isset($spec['compare']) && $spec['compare'] !== null && $compare === null) {
-            $errors[] = 'invalid compare';
+            $errors[] = get_string('nlproblemcompare', 'local_aibridge');
         }
         $order = ($spec['order'] ?? 'desc') === 'asc' ? 'asc' : 'desc';
         $limit = max(1, min(self::MAX_LIMIT, (int)($spec['limit'] ?? 10)));

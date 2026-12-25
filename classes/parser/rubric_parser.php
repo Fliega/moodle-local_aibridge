@@ -47,14 +47,14 @@ final class rubric_parser {
         $data = json_repair::decode($text, $repaired);
         $repaired = (bool)$repaired;
         if ($data === null) {
-            return ['criteria' => [], 'errors' => ['no JSON found'], 'repaired' => $repaired];
+            return ['criteria' => [], 'errors' => [get_string('problemnojson', 'local_aibridge')], 'repaired' => $repaired];
         }
         $list = $data['criteria'] ?? $data['rubric']['criteria'] ?? $data['rubric'] ?? (array_is_list($data) ? $data : []);
         $criteria = [];
         $errors = [];
         foreach (array_slice((array)$list, 0, self::MAX_CRITERIA) as $i => $raw) {
             if (!is_array($raw)) {
-                $errors[] = 'criterion ' . ($i + 1) . ' is not an object';
+                $errors[] = get_string('problemcriterion', 'local_aibridge', $i + 1);
                 continue;
             }
             $description = json_repair::text($raw['description'] ?? $raw['criterion'] ?? $raw['name'] ?? $raw['title'] ?? '');
@@ -75,7 +75,7 @@ final class rubric_parser {
             ksort($levels, SORT_NUMERIC);
             $levels = array_slice(array_values($levels), 0, self::MAX_LEVELS);
             if ($description === '' || count($levels) < 2) {
-                $errors[] = 'criterion ' . ($i + 1) . ' needs a description and two levels';
+                $errors[] = get_string('problemcriterionlevels', 'local_aibridge', $i + 1);
                 continue;
             }
             $criteria[] = ['description' => $description, 'levels' => $levels];

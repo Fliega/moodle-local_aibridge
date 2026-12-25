@@ -60,6 +60,7 @@ class provider implements
         $collection->add_database_table(
             'local_aibridge_outbox',
             ['userid' => 'privacy:metadata:outbox:userid',
+            'relateduserid' => 'privacy:metadata:outbox:relateduserid',
             'eventname' => 'privacy:metadata:outbox:eventname', 'timecreated' => 'privacy:metadata:outbox:timecreated'],
             'privacy:metadata:outbox'
         );
@@ -71,7 +72,8 @@ class provider implements
         $collection->add_database_table(
             'local_aibridge_audit',
             ['userid' => 'privacy:metadata:audit:userid',
-            'purpose' => 'privacy:metadata:audit:purpose', 'timecreated' => 'privacy:metadata:audit:timecreated'],
+            'purpose' => 'privacy:metadata:audit:purpose', 'editratio' => 'privacy:metadata:audit:editratio',
+            'timecreated' => 'privacy:metadata:audit:timecreated'],
             'privacy:metadata:audit'
         );
         $collection->add_external_location_link(
