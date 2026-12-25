@@ -68,7 +68,7 @@ class get_job extends external_api {
             'status' => new external_value(PARAM_ALPHA, 'queued, running, done or failed'),
             'purpose' => new external_value(PARAM_ALPHAEXT, 'Purpose'),
             'result' => new external_value(PARAM_RAW, 'JSON result when done'),
-            'error' => new external_value(PARAM_TEXT, 'Error when failed'),
+            'error' => new external_value(PARAM_RAW, 'Error when failed'),
         ]);
     }
 }

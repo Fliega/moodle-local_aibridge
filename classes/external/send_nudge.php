@@ -42,7 +42,7 @@ class send_nudge extends external_api {
         return new external_function_parameters([
             'alertid' => new external_value(PARAM_INT, 'Alert id'),
             'action' => new external_value(PARAM_ALPHA, 'send or dismiss'),
-            'message' => new external_value(PARAM_TEXT, 'Message text as reviewed by the teacher', VALUE_DEFAULT, ''),
+            'message' => new external_value(PARAM_RAW, 'Message text as reviewed by the teacher', VALUE_DEFAULT, ''),
         ]);
     }
 
@@ -89,7 +89,8 @@ class send_nudge extends external_api {
         $msg->name = 'nudge';
         $msg->userfrom = $USER;
         $msg->userto = \core_user::get_user((int)$alert->userid, '*', MUST_EXIST);
-        $msg->subject = get_string('nudgesubject', 'local_aibridge', format_string($course->fullname));
+        $name = format_string($course->fullname, true, ['context' => $context, 'escape' => false]);
+        $msg->subject = get_string('nudgesubject', 'local_aibridge', $name);
         $msg->fullmessage = $text;
         $msg->fullmessageformat = FORMAT_PLAIN;
         $msg->fullmessagehtml = text_to_html(s($text), false, false, true);
@@ -98,7 +99,7 @@ class send_nudge extends external_api {
         $msg->notification = 1;
         $msg->courseid = $course->id;
         $msg->contexturl = $url->out(false);
-        $msg->contexturlname = format_string($course->fullname);
+        $msg->contexturlname = $name;
         if (!message_send($msg)) {
             throw new \moodle_exception('errornudgenotsent', 'local_aibridge');
         }

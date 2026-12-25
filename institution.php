@@ -79,7 +79,7 @@ foreach (\local_aibridge\local\config::lines('funnels') as $line) {
             $step['passedlabel'] = $step['passed'] ?? '< k';
         }
         unset($step);
-        $funnels[] = ['name' => format_string(trim($name)), 'steps' => $steps];
+        $funnels[] = ['name' => format_string(trim($name), true, ['escape' => false]), 'steps' => $steps];
     }
 }
 

@@ -49,8 +49,8 @@ final class curriculum_funnel {
             $carried = $previouspassed === null ? null : count(array_intersect($previouspassed, $started));
             $steps[] = [
                 'courseid' => $courseid,
-                'shortname' => format_string($course->shortname),
-                'fullname' => format_string($course->fullname),
+                'shortname' => format_string($course->shortname, true, ['escape' => false]),
+                'fullname' => format_string($course->fullname, true, ['escape' => false]),
                 'started' => self::k(count($started), $k),
                 'passed' => self::k(count($passed), $k),
                 'passrate' => count($started) >= $k ? round(count($passed) / max(1, count($started)), 3) : null,

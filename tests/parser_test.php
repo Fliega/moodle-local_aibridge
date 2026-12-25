@@ -126,4 +126,18 @@ final class parser_test extends \advanced_testcase {
         $this->assertSame(['8'], array_column($result['distractors'], 'text'));
         $this->assertCount(2, $result['errors']);
     }
+
+    /**
+     * Lists and objects in place of texts are left out instead of turning into "Array".
+     */
+    public function test_unexpected_types(): void {
+        $result = rubric_parser::parse('{"criteria":[{"description":["a"],"levels":[{"score":0,"definition":"no"},' .
+            '{"score":1,"definition":"yes"}]},{"description":"b","levels":[{"score":0,"definition":["x"]},{"score":1,' .
+            '"definition":"yes"},{"score":2,"definition":"full"}]}]}');
+        $this->assertSame(['b'], array_column($result['criteria'], 'description'));
+        $this->assertCount(2, $result['criteria'][0]['levels']);
+        $result = distractor_parser::parse('{"distractors":[{"text":["8"]},{"text":"9","rationale":{"a":1}}]}', '4');
+        $this->assertSame(['9'], array_column($result['distractors'], 'text'));
+        $this->assertSame('', $result['distractors'][0]['rationale']);
+    }
 }

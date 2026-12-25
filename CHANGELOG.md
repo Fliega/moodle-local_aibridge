@@ -1,6 +1,15 @@
 <!-- Copyright 2026 Fliega (https://github.com/Fliega). GNU GPL v3 or later. -->
 # Changelog
 
+## 1.0.4 (2026-12-25)
+
+- Engagement figures count learners only. Clicks of teachers were included before, so that more than 100 % could be active.
+- The audit log opens on Moodle 5.3 with debugging switched on.
+- Questions, messages and answers with text such as "p<0.05" are accepted and shown in full.
+- Answers of a model that hold a list where text belongs no longer appear as "Array", and every failure of a model ends the request with a message.
+- Questions about many courses need fewer database queries.
+- Names with characters such as `&` are shown correctly, and the question field uses the available width.
+
 ## 1.0.3 (2026-12-25)
 
 Privacy release.

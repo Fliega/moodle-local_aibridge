@@ -46,15 +46,15 @@ final class distractor_parser {
         $errors = [];
         foreach ((array)$list as $item) {
             $item = is_array($item) ? $item : ['text' => (string)$item];
-            $textvalue = trim(strip_tags((string)($item['text'] ?? $item['distractor'] ?? '')));
+            $textvalue = trim(strip_tags(json_repair::text($item['text'] ?? $item['distractor'] ?? '')));
             $key = \core_text::strtolower($textvalue);
             if ($textvalue === '' || in_array($key, $taken, true)) {
                 $errors[] = $textvalue === '' ? 'empty distractor' : 'duplicate of an existing option: ' . $textvalue;
                 continue;
             }
             $taken[] = $key;
-            $out[] = ['replaces' => trim((string)($item['replaces'] ?? '')), 'text' => $textvalue,
-                'rationale' => trim((string)($item['rationale'] ?? ''))];
+            $out[] = ['replaces' => json_repair::text($item['replaces'] ?? ''), 'text' => $textvalue,
+                'rationale' => json_repair::text($item['rationale'] ?? '')];
         }
         return ['distractors' => $out, 'errors' => $errors, 'repaired' => (bool)$repaired || $data === null];
     }
