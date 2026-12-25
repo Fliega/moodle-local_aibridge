@@ -37,7 +37,7 @@ Editing teachers and managers can use the AI studio. Non-editing teachers can op
 
 A prompt contains the selected course text, the topic or the question of the student. A draft check-in message also uses activity figures and missed deadlines. Names of course participants, email addresses, phone numbers and IP addresses are replaced by tokens first. This filter works with patterns and participant lists, so it can miss unusual formats and names of other people. With a model on your own server, the text stays there. With a hosted service it leaves your institution.
 
-Moodle asks for acceptance of its AI policy when the Moodle AI provider is used. A directly configured endpoint has no such step, so inform your users yourself.
+Before the first request, each person has to accept the AI usage policy of Moodle. This applies to a directly configured endpoint as well as to the Moodle AI provider.
 
 ### Data protection
 

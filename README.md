@@ -80,7 +80,7 @@ The images show the interface with invented data.
 | Moodle | 5.0 to 5.3 LTS |
 | PHP | 8.2 or later, as required by the Moodle release |
 | Databases | PostgreSQL and MariaDB (tested), MySQL |
-| Release | 1.0.2 (stable) |
+| Release | 1.0.3 (stable) |
 | Dependencies | None for the analytics. AI features need an OpenAI-compatible endpoint or a configured Moodle AI provider. |
 
 Optional PHP extensions: `rdkafka` (Kafka), `pdo_pgsql` (TimescaleDB) and `mongodb` (MongoDB). ClickHouse and S3 are
@@ -155,6 +155,9 @@ The functions are AJAX functions for the pages of the plugin and need a login se
   Analytics questions about a category or the site are searched for names of accounts on the site.
 - **Where the data goes:** to the configured endpoint or the Moodle AI provider. With a hosted service, prompts leave the
   infrastructure of the institution. With a self-hosted model they do not.
+- **AI policy:** before the first request, everybody has to accept the AI usage policy of Moodle, with a configured endpoint
+  as well as with the Moodle AI provider. The acceptance counts for the whole site and is stored by Moodle, which has a
+  report for it. The mock backend sends nothing and needs no acceptance.
 - **Data sent to external stores:** pseudonyms instead of user ids, names or IP addresses. Pseudonymous data remains
   personal data.
 - Figures based on fewer learners than the minimum group size are hidden.

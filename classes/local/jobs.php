@@ -59,6 +59,8 @@ final class jobs {
         if (!in_array($purpose, self::PURPOSES, true)) {
             throw new \invalid_parameter_exception('purpose');
         }
+        // The router checks this again when the job runs. Here the person can still be asked.
+        policy::require_accepted((int)$USER->id);
         $waiting = $DB->count_records_select(
             'local_aibridge_jobs',
             "userid = ? AND status IN ('queued', 'running')",

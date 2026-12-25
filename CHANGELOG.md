@@ -1,6 +1,16 @@
 <!-- Copyright 2026 Fliega (https://github.com/Fliega). GNU GPL v3 or later. -->
 # Changelog
 
+## 1.0.3 (2026-12-25)
+
+Privacy release.
+
+- Everybody has to accept the AI usage policy of Moodle before their first AI request, in the AI studio, the tutor, check-in drafts and analytics questions. The page shows the policy and continues after the acceptance. People who have already accepted it elsewhere in Moodle are not asked again.
+- This applies to a configured endpoint and to the Moodle AI provider. Neither had such a check: the AI subsystem of Moodle leaves it to the plugin that sends the request.
+- Drafts that wait in the background are not sent when the acceptance is missing.
+- The mock backend sends nothing and needs no acceptance, unless a real backend is set as fallback.
+- Dialogues and notices open above the drawer with the check-in message, no longer behind it.
+
 ## 1.0.2 (2026-12-23)
 
 Privacy and security release. Updating is recommended for every site.

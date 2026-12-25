@@ -12,17 +12,19 @@ teacher / learner page
 external function ──► jobs (ad hoc task, for drafts)        ask_tutor (synchronous)
         │                                                    │
         └──────────────────────► router::run() ◄─────────────┘
-                                   1 rate limit (per user and hour)
-                                   2 scrubber: names, e-mails, phones, IPs, fields, patterns → tokens
-                                   3 pedagogical mode: system prompt
-                                   4 cache: exact (MUC) then semantic (embeddings, cosine ≥ 0.92)
-                                   5 model by tier: fast / large
-                                   6 backend, then fallback backend
-                                   7 mode check on the output (tutor question, hint length, citations)
-                                   8 rehydrate tokens
-                                   9 audit row + ai_content_generated event
+                                   1 acceptance of the AI usage policy of Moodle
+                                   2 rate limit (per user and hour)
+                                   3 scrubber: names, e-mails, phones, IPs, fields, patterns → tokens
+                                   4 pedagogical mode: system prompt
+                                   5 cache: exact (MUC) then semantic (embeddings, cosine ≥ 0.92)
+                                   6 model by tier: fast / large
+                                   7 backend, then fallback backend
+                                   8 mode check on the output (tutor question, hint length, citations)
+                                   9 rehydrate tokens
+                                   10 audit row + ai_content_generated event
 ```
 
+- **AI usage policy.** With every backend except the mock, a person has to accept the policy of Moodle once before a request is sent, for a configured endpoint as well as for the Moodle AI provider. The page shows the policy when the acceptance is missing. Background drafts check it again when they run. Moodle stores the acceptance.
 - **What the model sees.** The scrubbed prompt only, as long as the setting *scrubber* is on. The scrubber knows the participants of the course (students and staff), their aliases (first name, last name, "Ms Müller"), e-mail addresses and ID numbers, plus configurable profile fields and regular expressions. Each person gets one token for the whole request, so the model can still refer to them consistently. Analytics questions about a category or the whole site have no participants, so names in the question that belong to an account of the site are recognised instead.
 - **What comes back.** Tokens in the answer are replaced inside Moodle. In answers for teachers, an alias comes back as the full name. In answers of the tutor, names come back as the learner typed them.
 - **Cache.** Only scrubbed prompts and answers are cached, keyed by purpose, mode, model, context and the normalised prompt. Personal drafts (check-in messages) are never cached.

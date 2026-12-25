@@ -22,8 +22,8 @@ namespace local_aibridge\client;
  * Backend that uses Moodle's own AI subsystem and whichever provider the site configured there.
  *
  * Moodle's generate_text action has no chat roles or JSON mode, so the request is flattened into one prompt.
- * The call is made as the requesting user, so core's AI policy and logging apply; core requires that user to
- * have accepted the AI policy.
+ * The call is made as the requesting user, so the logging of core names that person. Core does not check here whether
+ * they accepted the AI policy; the router does, see {@see \local_aibridge\local\policy}.
  *
  * @package    local_aibridge
  * @copyright  2026 Fliega {@link https://github.com/Fliega}

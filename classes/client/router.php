@@ -22,14 +22,15 @@ use local_aibridge\cache\semantic_cache;
 use local_aibridge\guardrails\modes;
 use local_aibridge\local\audit;
 use local_aibridge\local\config;
+use local_aibridge\local\policy;
 use local_aibridge\privacy\scrubber;
 
 /**
  * The single way into a language model.
  *
- * Every call takes the same path: rate limit, personal data scrubbed into tokens, pedagogical mode applied,
- * cache, model chosen by tier, fallback backend on failure, mode check on the output, tokens put back, audit
- * row and event. Nothing else in the plugin talks to a backend.
+ * Every call takes the same path: acceptance of the AI policy, rate limit, personal data scrubbed into tokens,
+ * pedagogical mode applied, cache, model chosen by tier, fallback backend on failure, mode check on the output,
+ * tokens put back, audit row and event. Nothing else in the plugin talks to a backend.
  *
  * @package    local_aibridge
  * @copyright  2026 Fliega {@link https://github.com/Fliega}
@@ -118,13 +119,15 @@ final class router {
      *                       must not reveal), nocache (bool), verbatim (bool, answers repeat names as typed).
      * @return array{text: string, raw: string, auditid: int, provider: string, model: string, cached: bool,
      *               status: string, redactions: int}
-     * @throws \moodle_exception When AI is off, the rate limit is reached or every backend failed.
+     * @throws \moodle_exception When AI is off, the person has not accepted the AI policy, the rate limit is reached or
+     *                           every backend failed.
      */
     public static function run(request $request, array $options = []): array {
         if (!config::bool('aienabled')) {
             throw new \moodle_exception('erroraidisabled', 'local_aibridge');
         }
         $userid = \local_aibridge\local\actor::id();
+        policy::require_accepted($userid);
         self::check_rate($userid);
 
         $scrubber = null;

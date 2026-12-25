@@ -42,3 +42,19 @@ Feature: CoursePulse course dashboard
     When I navigate to "CoursePulse" in current page administration
     Then I should see "Engagement alerts"
     And I should see "Jonas Keller"
+
+  Scenario: The AI usage policy opens above the drawer with the check-in message
+    Given the following "local_aibridge > alerts" exist:
+      | course | user     |
+      | STAT1  | student1 |
+    And the following config values are set as admin:
+      | backend | openai | local_aibridge |
+    And I am on the "STAT1" "Course" page logged in as "teacher1"
+    And I navigate to "CoursePulse" in current page administration
+    And I press "Review"
+    When I press "Draft with AI"
+    And I click on "Decline" "button" in the "AI usage policy" "dialogue"
+    Then "Please accept the AI usage policy of this site" "text" should exist
+    And I press "Draft with AI"
+    And I click on "Accept and continue" "button" in the "AI usage policy" "dialogue"
+    And I should not see "AI usage policy" in the "[data-region='nudge-drawer']" "css_element"
