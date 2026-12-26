@@ -127,7 +127,8 @@ body.local-aibridge-drawer-open {
 .local-aibridge-tutor {
     position: fixed;
     right: 1.25rem;
-    bottom: 1.25rem;
+    /* Above the bar with the link to the next activity and above the help button of Boost. */
+    bottom: 7.5rem;
     z-index: 1040;
 }
 .local-aibridge-tutor-panel {

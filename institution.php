@@ -68,10 +68,12 @@ foreach (\local_aibridge\local\config::lines('funnels') as $line) {
     }
     if (count($ids) >= 2) {
         $steps = curriculum_funnel::build($ids);
-        $first = max(1, (int)($steps[0]['started'] ?? 1));
+        // A later course can have more learners than the first one.
+        $first = max(1, ...array_map(static fn($step) => (int)$step['started'], $steps));
         foreach ($steps as $i => &$step) {
-            $step['width'] = $step['passed'] === null ? 0 : max(4, (int)round($step['passed'] * 100 / $first));
-            $step['startedwidth'] = $step['started'] === null ? 0 : max(4, (int)round($step['started'] * 100 / $first));
+            // The bar of those who passed lies inside the bar of those who started.
+            $step['width'] = $step['passed'] ? max(4, (int)round($step['passed'] * 100 / max(1, (int)$step['started']))) : 0;
+            $step['startedwidth'] = $step['started'] ? max(4, (int)round($step['started'] * 100 / $first)) : 0;
             $step['passratelabel'] = $step['passrate'] === null ? '–' : round($step['passrate'] * 100) . ' %';
             $step['continuationlabel'] = $step['continuation'] === null ? '' : round($step['continuation'] * 100) . ' %';
             $step['hascontinuation'] = $i > 0;
@@ -99,6 +101,7 @@ echo $OUTPUT->render_from_template('local_aibridge/institution', [
     'courses' => array_map(static fn($r) => ['label' => $r['label'], 'value' => (int)$r['value']], $courses),
     'canai' => \local_aibridge\local\config::bool('aienabled') && has_capability('local/aibridge:useai', $context),
     'mink' => \local_aibridge\local\config::int('mink'),
-    'settingsurl' => (new moodle_url('/admin/settings.php', ['section' => 'local_aibridge_analytics']))->out(false),
+    'settingsurl' => has_capability('moodle/site:config', context_system::instance())
+        ? (new moodle_url('/admin/settings.php', ['section' => 'local_aibridge_analytics']))->out(false) : null,
 ]);
 echo $OUTPUT->footer();

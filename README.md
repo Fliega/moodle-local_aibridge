@@ -39,7 +39,8 @@ also be sent to Kafka, TimescaleDB, ClickHouse or MongoDB, and old log rows can 
 - **Output checks:** a tutor reply without a question is replaced, hints are cut to two sentences, and invalid JSON, GIFT
   or Moodle XML is repaired and validated
 - **Request routing:** rate limit, replacement of personal data, cache, a fast and a large model, and a fallback backend
-- **Cache:** identical and nearly identical prompts are answered without another model call. Personal drafts are not cached
+- **Cache:** identical prompts, and tutor questions with the same meaning about the same page, are answered without another
+  model call. Personal drafts are not cached
 - **AI disclosure log:** purpose, model, duration, tokens and edit ratio of every call, without prompts and answers
 - **Mock backend:** fixed answers for tests and demonstrations without a model
 - **Browser models:** optional embedding models in the browser through WebGPU, loaded from the Moodle site. Off by default
@@ -80,11 +81,28 @@ The images show the interface with invented data.
 | Moodle | 5.0 to 5.3 LTS |
 | PHP | 8.2 or later, as required by the Moodle release |
 | Databases | PostgreSQL and MariaDB (tested), MySQL |
-| Release | 1.0.5 (stable) |
+| Release | 1.0.6 (stable) |
 | Dependencies | None for the analytics. AI features need an OpenAI-compatible endpoint or a configured Moodle AI provider. |
 
 Optional PHP extensions: `rdkafka` (Kafka), `pdo_pgsql` (TimescaleDB) and `mongodb` (MongoDB). ClickHouse and S3 are
 accessed over HTTP. A feature whose extension is missing is reported as unavailable on the health page.
+
+## Quality
+
+Version 1.0.6, 26 December 2026:
+
+| What | How much |
+| --- | --- |
+| Unit tests | 68 tests with 407 checks on Moodle 5.3 (PostgreSQL and MariaDB) |
+| Browser tests | 9 scenarios in Chrome on Moodle 5.3, with accessibility checks |
+| Size | One course with 300 learners and 92,910 events; figures compared with separate database counts |
+| Local models | qwen2.5 with 7 billion parameters for tutor, drafts and questions about figures; 32 billion for a summary |
+| Failures | Backend stopped, hanging, answering with an error, empty, or with invalid or malicious text |
+| Rights | Every page as learner, tutor of one group, tutor without a group, teacher, manager and administrator |
+
+Not tested: paid AI services, Kafka, TimescaleDB, MongoDB, a running ClickHouse server, S3, other browsers than Chrome and
+real phones. These figures do not replace a trial on your own site. The [test plan](docs/TEST_PLAN.md) has all cases, the test
+data and the measured times.
 
 ## Installation
 

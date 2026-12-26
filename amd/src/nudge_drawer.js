@@ -78,12 +78,19 @@ export const render = (root, data, str, opts) => {
  */
 const open = (root, alert, str, opts, opener) => {
     const drawer = root.querySelector('[data-region="nudge-drawer"]');
+    // A draft can arrive when the drawer already shows somebody else.
+    drawer.dataset.alertid = alert.id;
+    const shown = () => !drawer.hidden && drawer.dataset.alertid === String(alert.id);
     const text = drawer.querySelector('[data-region="drawer-text"]');
     drawer.querySelector('[data-region="drawer-title"]').textContent = fill(str.checkinfor, alert.fullname);
     drawer.querySelector('[data-region="drawer-facts"]').textContent = fill(str.alertfacts,
         {recent: num(alert.recent, 1), baseline: num(alert.baseline, 1)}) + ' ' + fill(str.since, alert.since);
     drawer.querySelector('[data-region="drawer-disclosure"]').textContent = alert.draft ? str.aireview : '';
     text.value = alert.draft || '';
+    text.removeAttribute('aria-busy');
+    drawer.querySelectorAll('button').forEach((button) => {
+        button.disabled = false;
+    });
     drawer.querySelector('[data-action="draft"]').hidden = !opts.canai;
     drawer.hidden = false;
     document.body.classList.add('local-aibridge-drawer-open');
@@ -96,9 +103,14 @@ const open = (root, alert, str, opts, opener) => {
         drawer.removeEventListener('keydown', onkey);
         opener.focus();
     };
-    const busy = (on) => drawer.querySelectorAll('button').forEach((b) => {
-        b.disabled = on;
-    });
+    const busy = (on) => {
+        if (!on && !shown()) {
+            return;
+        }
+        drawer.querySelectorAll('button').forEach((b) => {
+            b.disabled = on && b.dataset.action !== 'close-drawer';
+        });
+    };
     const onkey = (e) => {
         if (e.key === 'Escape') {
             close();
@@ -119,8 +131,12 @@ const open = (root, alert, str, opts, opener) => {
                 // Only the request counts as pending: the draft itself comes from a background task.
                 .then(({jobid}) => wait(jobid))
                 .then((result) => {
-                    text.value = result.message || '';
-                    alert.draft = text.value;
+                    alert.draft = result.message || '';
+                    if (!shown()) {
+                        addToast(str.draftready);
+                        return;
+                    }
+                    text.value = alert.draft;
                     drawer.querySelector('[data-region="drawer-disclosure"]').textContent = str.aireview;
                     addToast(str.draftready);
                     return;
@@ -128,7 +144,9 @@ const open = (root, alert, str, opts, opener) => {
                 .catch(showError)
                 .finally(() => {
                     busy(false);
-                    text.removeAttribute('aria-busy');
+                    if (shown()) {
+                        text.removeAttribute('aria-busy');
+                    }
                 });
         } else if (action === 'send' || action === 'dismiss') {
             if (action === 'send' && text.value.trim() === '') {
@@ -140,7 +158,9 @@ const open = (root, alert, str, opts, opener) => {
             call('local_aibridge_send_nudge', {alertid: alert.id, action, message: action === 'send' ? text.value : ''})
                 .then(() => {
                     addToast(action === 'send' ? str.messagesent : str.alertdismissed);
-                    close();
+                    if (shown()) {
+                        close();
+                    }
                     opts.onchange();
                     return;
                 })

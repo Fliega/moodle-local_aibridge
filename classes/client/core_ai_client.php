@@ -59,7 +59,14 @@ class core_ai_client implements client_interface {
             (int)$USER->id,
             $prompt
         );
-        $result = \core\di::get(\core_ai\manager::class)->process_action($action);
+        // The AI subsystem has no time limit of its own: a server that never answers would hold the page or the task for ever.
+        $client = \core\di::get(\core\http_client::class);
+        \core\di::set(\core\http_client::class, new \core\http_client(['timeout' => $request->timeout()]));
+        try {
+            $result = \core\di::get(\core_ai\manager::class)->process_action($action);
+        } finally {
+            \core\di::set(\core\http_client::class, $client);
+        }
         if (!$result->get_success()) {
             throw new \moodle_exception('errorcoreai', 'local_aibridge', '', $result->get_errormessage());
         }

@@ -38,7 +38,8 @@ const KEYS = ['learners', 'activelearners', 'events', 'submissionsposts', 'opena
     'noquizzes', 'quiz', 'toofewattempts', 'attempts', 'alpha', 'sem', 'repairdistractors', 'review', 'slot', 'question',
     'facility', 'discrimination', 'distractorefficiency', 'working', 'proposals', 'aireview', 'editquestion',
     'proposalsready', 'noalerts', 'atrisk', 'watchlist', 'alertfacts', 'drafted', 'checkinfor', 'since', 'draftready',
-    'messagesent', 'alertdismissed', 'users', 'nonusers', 'uplift', 'resource', 'associationnote', 'ofall'];
+    'messagesent', 'alertdismissed', 'users', 'nonusers', 'uplift', 'resource', 'associationnote', 'ofall',
+    'ungradedquestions'];
 
 /**
  * Starts the dashboard.

@@ -33,6 +33,12 @@ final class request {
     /** @var string Large tier: grading, question generation, repairs. */
     public const TIER_LARGE = 'large';
 
+    /** @var int Seconds a draft in the background may take, also when the setting is lower because of the tutor. */
+    public const BACKGROUND_TIMEOUT = 300;
+
+    /** @var bool Whether nobody waits in front of a page. */
+    public bool $background = false;
+
     /**
      * Constructor.
      *
@@ -44,6 +50,8 @@ final class request {
      * @param float $temperature
      * @param int $contextid Where the call happens, for audit and cache.
      * @param string $mode Pedagogical mode, see \local_aibridge\guardrails\modes.
+     * @param string $question The part of the prompt somebody asked in own words. Only this part may differ from an earlier
+     *      prompt whose answer is used again. Empty when the whole prompt has to be the same.
      */
     public function __construct(
         /** @var string Purpose. */
@@ -62,7 +70,18 @@ final class request {
         public readonly int $contextid = 0,
         /** @var string Pedagogical mode. */
         public readonly string $mode = 'none',
+        /** @var string Question in own words. */
+        public readonly string $question = '',
     ) {
+    }
+
+    /**
+     * Seconds to wait for the answer.
+     *
+     * @return int
+     */
+    public function timeout(): int {
+        return max(5, \local_aibridge\local\config::int('timeout'), $this->background ? self::BACKGROUND_TIMEOUT : 0);
     }
 
     /**

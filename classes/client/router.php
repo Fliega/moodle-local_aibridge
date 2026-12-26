@@ -118,7 +118,7 @@ final class router {
      * @param array $options scrubcontext (\context|null), people (extra people to scrub), secrets (text a tutor
      *                       must not reveal), nocache (bool), verbatim (bool, answers repeat names as typed).
      * @return array{text: string, raw: string, auditid: int, provider: string, model: string, cached: bool,
-     *               status: string, redactions: int}
+     *               status: string, redactions: int, hash: string}
      * @throws \moodle_exception When AI is off, the person has not accepted the AI policy, the rate limit is reached or
      *                           every backend failed.
      */
@@ -142,6 +142,9 @@ final class router {
             }
             unset($message);
         }
+        $redactions = $scrubber ? $scrubber->redactions() : 0;
+        $request->background = !empty($options['background']);
+        $question = $scrubber ? $scrubber->scrub($request->question) : $request->question;
         modes::apply($request);
 
         $backend = config::str('backend');
@@ -156,12 +159,14 @@ final class router {
         if ($usecache) {
             $hit = semantic_cache::get($hash);
             if ($hit === null) {
-                $vector = self::embedding($backend, $prompt);
+                $vector = self::embedding($backend, $question);
                 $near = $vector ? semantic_cache::nearest(
                     $request->contextid,
                     $request->purpose,
                     $backend . ':' . $model,
-                    $vector
+                    $vector,
+                    $prompt,
+                    $question
                 ) : null;
                 $hit = $near['response'] ?? null;
             }
@@ -173,31 +178,31 @@ final class router {
         $status = 'ok';
         if (!$response) {
             $response = self::complete_with_fallback($request, $backend, $model);
-            if ($usecache) {
-                semantic_cache::put(
-                    $hash,
-                    $request->contextid,
-                    $request->purpose,
-                    $backend . ':' . $model,
-                    $prompt,
-                    $response->text,
-                    $vector
-                );
-            }
         }
 
         $raw = $response->text;
         $check = modes::check($request->mode, $raw, array_map(static fn($s) => $scrubber ? $scrubber->scrub((string)$s)
             : (string)$s, $options['secrets'] ?? []));
         if (!$check['ok']) {
+            // Not kept, so that the next attempt gets a new answer.
             $status = 'rejected';
+        } else if ($usecache && !$response->cached) {
+            semantic_cache::put(
+                $hash,
+                $request->contextid,
+                $request->purpose,
+                $backend . ':' . $model,
+                $prompt,
+                $response->text,
+                $vector
+            );
         }
         $text = $scrubber ? $scrubber->rehydrate($check['text']) : $check['text'];
 
         $auditid = audit::record([
             'contextid' => $request->contextid, 'purpose' => $request->purpose, 'mode' => $request->mode,
             'provider' => $response->provider, 'model' => $response->model, 'prompthash' => $hash,
-            'cached' => $response->cached, 'redactions' => $scrubber ? $scrubber->redactions() : 0,
+            'cached' => $response->cached, 'redactions' => $redactions,
             'latencyms' => $response->latencyms, 'tokensin' => $response->tokensin, 'tokensout' => $response->tokensout,
             'status' => $status,
         ]);
@@ -208,7 +213,7 @@ final class router {
 
         return ['text' => $text, 'raw' => $raw, 'auditid' => $auditid, 'provider' => $response->provider,
             'model' => $response->model, 'cached' => $response->cached, 'status' => $status,
-            'redactions' => $scrubber ? $scrubber->redactions() : 0];
+            'redactions' => $redactions, 'hash' => $hash];
     }
 
     /**
@@ -245,15 +250,18 @@ final class router {
     }
 
     /**
-     * Embedding of a prompt for the semantic cache, or null when the backend has none.
+     * Embedding of a question for the semantic cache, or null when there is no question or the backend has none.
      *
      * @param string $backend
-     * @param string $prompt
+     * @param string $question
      * @return float[]|null
      */
-    private static function embedding(string $backend, string $prompt): ?array {
+    private static function embedding(string $backend, string $question): ?array {
+        if (trim($question) === '') {
+            return null;
+        }
         try {
-            $vectors = self::client($backend)->embed([semantic_cache::normalise($prompt)]);
+            $vectors = self::client($backend)->embed([semantic_cache::normalise($question)]);
             return $vectors[0] ?? null;
         } catch (\Throwable $e) {
             // A missing embedding only costs the semantic lookup, never the call.

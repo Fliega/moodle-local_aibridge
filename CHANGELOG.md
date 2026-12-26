@@ -1,6 +1,36 @@
 <!-- Copyright 2026 Fliega (https://github.com/Fliega). GNU GPL v3 or later. -->
 # Changelog
 
+## 1.0.6 (2026-12-26)
+
+Tutor and questions about figures
+
+- Different questions about the same page or course often got the answer to the first one, because the cache compared the whole request with the page in it. Now only the question is compared, and only for the tutor, with the same numbers and signs. The update empties the cache.
+- While the model answers, other pages of the same person no longer wait.
+- "none" as a filter in the answer of a small model is accepted. Unusable answers are not kept, so that a second attempt can work.
+- The button of the tutor no longer covers the link to the next activity.
+
+AI studio
+
+- Scripts in the answer of a model are removed before questions reach the question bank. A forum post used as source could have made the model write one.
+- Comparisons such as "p<0.05" and "n<30" stay complete in topics, options, rubrics and imported questions.
+- When an import or a rubric is refused, the page keeps the edited draft. A double click imports once.
+- Drafts in the background have at least five minutes, also when the timeout is short because of the tutor. Before, larger local models never finished.
+- Requests through the AI subsystem of Moodle have a time limit. A server that did not answer held the page or cron without end.
+- GIFT drafts without braces are read. If nothing can be read, the page says so and shows the answer of the model.
+- A draft interrupted by a restart of the server fails with a message and no longer counts as waiting.
+- Text files in older encodings can be used as source.
+
+CoursePulse
+
+- A draft for one learner could appear in the message window of another learner opened in the meantime.
+- Check-in drafts named hidden activities, extended deadlines, work handed in by the group and assignments without online submission as missed.
+- Item analysis: texts without a mark and essays that wait for grading counted as answered wrong by everybody and changed the reliability. Options with a semicolon or "<" were shown as never chosen. Random questions are no longer mixed into one list of options.
+- Days in answers to questions about figures were one day early in time zones west of UTC.
+- Bars of the curriculum funnel could be wider than the page.
+- Flagged rows of the item analysis are readable in dark mode.
+- Links to the settings are shown only to people who can open them.
+
 ## 1.0.5 (2026-12-26)
 
 - Activity counts and engagement alerts are part of course backups with user data. A restore links the counts to the restored activities and adds nothing twice. Events that wait for delivery and the log of AI calls stay out.

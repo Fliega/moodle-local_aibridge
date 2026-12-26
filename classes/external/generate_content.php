@@ -47,7 +47,7 @@ class generate_content extends external_api {
             'purpose' => new external_value(PARAM_ALPHAEXT, 'quiz_xml, gift, rubric, distractors or summary'),
             'cmid' => new external_value(PARAM_INT, 'Activity to use as source, 0 for none', VALUE_DEFAULT, 0),
             'text' => new external_value(PARAM_RAW, 'Pasted source text', VALUE_DEFAULT, ''),
-            'topic' => new external_value(PARAM_TEXT, 'Topic or category name', VALUE_DEFAULT, ''),
+            'topic' => new external_value(PARAM_RAW, 'Topic or category name', VALUE_DEFAULT, ''),
             'count' => new external_value(PARAM_INT, 'Number of questions', VALUE_DEFAULT, 5),
             'questionid' => new external_value(PARAM_INT, 'Question for distractor repair', VALUE_DEFAULT, 0),
             'weak' => new external_multiple_structure(
@@ -109,7 +109,8 @@ class generate_content extends external_api {
             \local_aibridge\local\jobs::require_question($params['questionid']);
         }
         $jobid = \local_aibridge\local\jobs::queue($params['purpose'], [
-            'cmid' => $params['cmid'], 'text' => \core_text::substr($params['text'], 0, 100000), 'topic' => $params['topic'],
+            'cmid' => $params['cmid'], 'text' => \core_text::substr($params['text'], 0, 100000),
+            'topic' => \core_text::substr(\local_aibridge\local\plain::strip($params['topic']), 0, 255),
             'count' => max(1, min(20, $params['count'])), 'questionid' => $params['questionid'], 'weak' => $params['weak'],
         ], $context->id);
         return ['jobid' => $jobid];

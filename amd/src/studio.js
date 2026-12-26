@@ -28,8 +28,8 @@ import {el, empty, fill, strings} from 'local_aibridge/util';
 import {wait} from 'local_aibridge/job';
 import {callAi, showError} from 'local_aibridge/policy';
 
-const KEYS = ['queued', 'running', 'draftready', 'questionsfound', 'problemsfound', 'criteriafound', 'copied', 'repairednote',
-    'cachednote', 'redactednote', 'nosource'];
+const KEYS = ['queued', 'running', 'draftready', 'questionsfound', 'problemsfound', 'errornoquestions', 'criteriafound', 'copied',
+    'repairednote', 'cachednote', 'redactednote', 'nosource'];
 
 /**
  * Starts the studio.
@@ -87,6 +87,16 @@ export const init = async(courseid) => {
             });
     });
 
+    // A second click would import the questions twice. The browser shows this page again after "Back".
+    save.addEventListener('submit', (e) => {
+        if (save.dataset.sent) {
+            e.preventDefault();
+        }
+        save.dataset.sent = '1';
+    });
+    window.addEventListener('pageshow', () => {
+        delete save.dataset.sent;
+    });
     save.addEventListener('click', (e) => {
         const action = e.target.closest('[data-action]')?.dataset.action;
         if (action === 'import' || action === 'rubric') {
@@ -95,6 +105,25 @@ export const init = async(courseid) => {
             window.navigator.clipboard.writeText(draft.value).then(() => addToast(str.copied)).catch(Notification.exception);
         }
     });
+
+    /**
+     * Shows the questions of a draft.
+     *
+     * @param {string} kind
+     * @param {Object} result
+     */
+    const showQuestions = (kind, result) => {
+        const questions = result.questions || [];
+        if (questions.length) {
+            draft.value = kind === 'gift' ? result.gift : result.xml;
+        } else {
+            // Without a readable question, the answer of the model is shown: often one sign is missing.
+            draft.value = result.draft || '';
+            preview.append(el('div', {'class': 'alert alert-warning small', text: str.errornoquestions}));
+        }
+        preview.append(el('p', {'class': 'mb-1', text: fill(str.questionsfound, questions.length)}),
+            el('ol', {'class': 'small'}, questions.map((q) => el('li', {text: q.name}))));
+    };
 
     /**
      * Shows a finished draft.
@@ -127,9 +156,7 @@ export const init = async(courseid) => {
         }
         preview.replaceChildren();
         if (isquiz) {
-            draft.value = kind === 'gift' ? result.gift : result.xml;
-            preview.append(el('p', {'class': 'mb-1', text: fill(str.questionsfound, (result.questions || []).length)}),
-                el('ol', {'class': 'small'}, (result.questions || []).map((q) => el('li', {text: q.name}))));
+            showQuestions(kind, result);
         } else if (isrubric) {
             draft.value = JSON.stringify({criteria: result.criteria || []}, null, 2);
             preview.append(el('p', {'class': 'mb-1', text: fill(str.criteriafound, (result.criteria || []).length)}),

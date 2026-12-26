@@ -79,11 +79,12 @@ final class http {
      * @param string $url
      * @param array $payload
      * @param array $headers
+     * @param int|null $timeout Seconds, null for the setting.
      * @return array
      * @throws \moodle_exception
      */
-    public static function post_json(string $url, array $payload, array $headers = []): array {
-        $answer = self::send('POST', $url, ['Content-Type' => 'application/json'] + $headers, json_encode($payload));
+    public static function post_json(string $url, array $payload, array $headers = [], ?int $timeout = null): array {
+        $answer = self::send('POST', $url, ['Content-Type' => 'application/json'] + $headers, json_encode($payload), $timeout);
         if ($answer['status'] < 200 || $answer['status'] >= 300) {
             throw new \moodle_exception(
                 'errorhttp',

@@ -22,6 +22,7 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {getString} from 'core/str';
 import {call} from 'local_aibridge/util';
 
 /** @type {number} Polling interval in milliseconds. */
@@ -29,6 +30,9 @@ const INTERVAL = 2000;
 
 /** @type {number} Give up after this many milliseconds. Small CPU servers can need minutes. */
 const TIMEOUT = 600000;
+
+/** @type {number} Requests in a row that may fail before the wait ends. A short outage must not lose a finished draft. */
+const MAX_FAILURES = 10;
 
 /**
  * Polls until the job is done or failed.
@@ -39,26 +43,41 @@ const TIMEOUT = 600000;
  */
 export const wait = (jobid, onstatus) => new Promise((resolve, reject) => {
     const started = Date.now();
+    let failures = 0;
+    const stop = (key) => getString(key, 'local_aibridge').then((text) => reject(new Error(text))).catch(reject);
     const poll = () => {
         call('local_aibridge_get_job', {jobid}).then((job) => {
+            failures = 0;
             if (job.status === 'done') {
                 resolve(JSON.parse(job.result || '{}'));
                 return;
             }
             if (job.status === 'failed') {
-                reject(new Error(job.error || 'failed'));
+                if (job.error) {
+                    reject(new Error(job.error));
+                } else {
+                    stop('errorbackend');
+                }
                 return;
             }
             if (onstatus) {
                 onstatus(job.status);
             }
             if (Date.now() - started > TIMEOUT) {
-                reject(new Error('timeout'));
+                stop('errorjobtimeout');
                 return;
             }
             setTimeout(poll, INTERVAL);
             return;
-        }).catch(reject);
+        }).catch((error) => {
+            // Moodle answers with an error code. Without one, the server was not reached.
+            failures++;
+            if (error?.errorcode || failures >= MAX_FAILURES) {
+                reject(error);
+                return;
+            }
+            setTimeout(poll, INTERVAL);
+        });
     };
     poll();
 });

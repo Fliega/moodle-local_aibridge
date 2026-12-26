@@ -44,5 +44,12 @@ function xmldb_local_aibridge_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026122301, 'local', 'aibridge');
     }
 
+    if ($oldversion < 2026122601) {
+        // Answers were used again for other questions about the same page, and unusable answers were kept.
+        $DB->delete_records('local_aibridge_cache');
+        cache_helper::purge_by_definition('local_aibridge', 'semantic');
+        upgrade_plugin_savepoint(true, 2026122601, 'local', 'aibridge');
+    }
+
     return true;
 }

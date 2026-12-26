@@ -22,12 +22,12 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import Notification from 'core/notification';
 import Pending from 'core/pending';
 import {add as addToast} from 'core/toast';
 import Config from 'core/config';
-import {el, empty, fill, percent, num, call} from 'local_aibridge/util';
+import {el, empty, fill, percent, num} from 'local_aibridge/util';
 import {wait} from 'local_aibridge/job';
+import {callAi, showError} from 'local_aibridge/policy';
 
 /**
  * Renders the quiz chooser and the table.
@@ -68,7 +68,7 @@ export const render = (region, selectregion, data, str, opts) => {
             button.addEventListener('click', () => repair(button, item, weak, data.cmid, str, opts));
             action.append(button);
         }
-        rows.push(el('tr', {'class': item.flag ? 'table-warning' : ''}, [
+        rows.push(el('tr', {}, [
             el('td', {text: String(item.slot)}),
             el('td', {text: item.name || ''}),
             el('td', {'class': 'text-end', text: percent(item.facility)}),
@@ -84,7 +84,8 @@ export const render = (region, selectregion, data, str, opts) => {
             .map((label, i) => el('th', {scope: 'col', 'class': i >= 2 && i <= 4 ? 'text-end' : '', text: label})))]),
         el('tbody', {}, rows),
     ]);
-    region.replaceChildren(facts, el('div', {'class': 'table-responsive'}, [table]));
+    region.replaceChildren(facts, stats.ungraded ? el('p', {'class': 'small text-body-secondary',
+        text: fill(str.ungradedquestions, stats.ungraded)}) : '', el('div', {'class': 'table-responsive'}, [table]));
 };
 
 /**
@@ -102,7 +103,7 @@ const repair = (button, item, weak, cmid, str, opts) => {
     button.disabled = true;
     button.textContent = str.working;
     const row = button.closest('table').querySelector(`[data-region="proposals-${item.slot}"]`);
-    call('local_aibridge_generate_content', {courseid: opts.courseid, purpose: 'distractors', questionid: item.questionid,
+    callAi('local_aibridge_generate_content', {courseid: opts.courseid, purpose: 'distractors', questionid: item.questionid,
         weak: weak.map((d) => d.answerid)})
     .then(({jobid}) => wait(jobid))
     .then((result) => {
@@ -123,7 +124,7 @@ const repair = (button, item, weak, cmid, str, opts) => {
         addToast(fill(str.proposalsready, (result.distractors || []).length));
         return;
     })
-    .catch(Notification.exception)
+    .catch(showError)
     .finally(() => {
         button.disabled = false;
         button.textContent = str.repairdistractors;

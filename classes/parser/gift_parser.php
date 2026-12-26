@@ -93,9 +93,9 @@ final class gift_parser {
                 $current = '';
                 continue;
             }
-            // A new "::Title::" while the previous question still waits for its "}" means the brace was dropped.
-            if ($depth > 0 && preg_match('/^\s*::[^:]+::/', $line)) {
-                $blocks[] = $current . '}';
+            // A new "::Title::" starts a question, also without a blank line or the "}" of the one before.
+            if (trim($current) !== '' && preg_match('/^\s*::[^:]+::/', $line)) {
+                $blocks[] = $current . ($depth > 0 ? '}' : '');
                 $current = '';
                 $depth = 0;
                 $repaired = true;
@@ -138,6 +138,12 @@ final class gift_parser {
         }
         $block = preg_replace('/^\[(html|moodle|plain|markdown)\]/', '', ltrim($block));
 
+        if ($name !== '' && !str_contains($block, '{') && preg_match('/\s\\\\?[=~](?=\S)/', $block, $m, PREG_OFFSET_CAPTURE)) {
+            // Small models leave out the braces and escape the signs: "::Title::Question? \=right \~wrong".
+            $body = preg_replace('/(\s)\\\\([=~])(?=\S)/', '$1$2', substr($block, $m[0][1]));
+            $block = substr($block, 0, $m[0][1]) . ' {' . $body . '}';
+            $fixed = true;
+        }
         $open = self::find_unescaped($block, '{');
         if ($open === null) {
             // Without braces only bullet lists can be saved: "Stem\n* right\n- wrong".
@@ -269,7 +275,7 @@ final class gift_parser {
         $escape = static fn(string $t) => addcslashes(str_replace("\n", ' ', $t), '~=#{}:');
         $out = [];
         foreach ($questions as $q) {
-            $head = '::' . $escape($q['name']) . '::' . $escape(strip_tags($q['questiontext']));
+            $head = '::' . $escape($q['name']) . '::' . $escape(\local_aibridge\local\plain::strip($q['questiontext']));
             switch ($q['type']) {
                 case 'essay':
                     $out[] = $head . ' {}';

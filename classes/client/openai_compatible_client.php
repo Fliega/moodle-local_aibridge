@@ -32,6 +32,9 @@ use local_aibridge\local\config;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class openai_compatible_client implements client_interface {
+    /** @var int Seconds to wait for an embedding. Without one, only the lookup of similar questions is skipped. */
+    private const EMBED_TIMEOUT = 10;
+
     /** @var string Base URL without the /v1 suffix. */
     private string $base;
 
@@ -87,7 +90,7 @@ class openai_compatible_client implements client_interface {
             $payload['response_format'] = ['type' => 'json_object'];
         }
         $start = microtime(true);
-        $data = http::post_json($this->base . '/v1/chat/completions', $payload, $this->headers());
+        $data = http::post_json($this->base . '/v1/chat/completions', $payload, $this->headers(), $request->timeout());
         $text = $data['choices'][0]['message']['content'] ?? null;
         if (!is_string($text)) {
             throw new \moodle_exception('errorhttp', 'local_aibridge', '', 'no completion in response');
@@ -116,7 +119,8 @@ class openai_compatible_client implements client_interface {
         $data = http::post_json(
             $this->base . '/v1/embeddings',
             ['model' => $model, 'input' => array_values($texts)],
-            $this->headers()
+            $this->headers(),
+            self::EMBED_TIMEOUT
         );
         $vectors = [];
         foreach ($data['data'] ?? [] as $row) {

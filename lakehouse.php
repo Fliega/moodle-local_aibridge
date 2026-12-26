@@ -44,11 +44,14 @@ $data = ['tabs' => $tabs, 'is' . $view => true];
 
 if ($view === 'health') {
     $checks = [];
-    $add = static function (string $key, string $state, string $detail, string $section = '') use (&$checks) {
+    // Managers may see this page without the right to change the settings.
+    $canconfigure = has_capability('moodle/site:config', $context);
+    $add = static function (string $key, string $state, string $detail, string $section = '') use (&$checks, $canconfigure) {
         $checks[] = ['label' => get_string('health_' . $key, 'local_aibridge'), 'detail' => $detail,
             'ok' => $state === 'ok', 'warn' => $state === 'warn', 'off' => $state === 'off',
             'statelabel' => get_string('state_' . $state, 'local_aibridge'),
-            'fixurl' => $section ? (new moodle_url('/admin/settings.php', ['section' => $section]))->out(false) : ''];
+            'fixurl' => $section && $canconfigure
+                ? (new moodle_url('/admin/settings.php', ['section' => $section]))->out(false) : ''];
     };
     // AI backend.
     if (!config::bool('aienabled')) {

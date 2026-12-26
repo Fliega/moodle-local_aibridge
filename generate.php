@@ -25,6 +25,7 @@
 
 require(__DIR__ . '/../../config.php');
 
+use local_aibridge\local\plain;
 use local_aibridge\local\studio;
 
 $id = required_param('id', PARAM_INT);
@@ -48,6 +49,7 @@ if (!\local_aibridge\local\config::bool('aienabled')) {
     die();
 }
 
+$saved = null;
 if ($action !== '') {
     require_sesskey();
     $job = \local_aibridge\local\jobs::get_own(required_param('jobid', PARAM_INT));
@@ -59,7 +61,11 @@ if ($action !== '') {
     if ($action === 'import') {
         $format = optional_param('format', 'xml', PARAM_ALPHA) === 'gift' ? 'gift' : 'xml';
         $draft = $format === 'gift' ? (string)($result['gift'] ?? '') : (string)($result['xml'] ?? '');
-        $imported = studio::import_questions($course, $text, $format, (int)($result['auditid'] ?? 0), $draft);
+        try {
+            $imported = studio::import_questions($course, $text, $format, (int)($result['auditid'] ?? 0), $draft);
+        } catch (moodle_exception $e) {
+            $imported = ['imported' => 0, 'errors' => [$e->getMessage()]];
+        }
         if ($imported['imported']) {
             redirect(new moodle_url($imported['categoryurl']), get_string(
                 'questionsimported',
@@ -67,25 +73,29 @@ if ($action !== '') {
                 $imported['imported']
             ), null, \core\output\notification::NOTIFY_SUCCESS);
         }
-        redirect(
-            $url,
-            get_string('questionsnotimported', 'local_aibridge', s(implode('; ', $imported['errors']))),
-            null,
-            \core\output\notification::NOTIFY_ERROR
-        );
+        // The page comes back with the text of the teacher, so that nothing has to be typed again.
+        $saved = ['jobid' => (int)$job->id, 'text' => $text, 'format' => $format, 'isrubric' => false, 'name' => '', 'cmid' => 0,
+            'error' => get_string('questionsnotimported', 'local_aibridge', implode('; ', $imported['errors']))];
+    } else if ($action === 'rubric') {
+        $cmid = required_param('cmid', PARAM_INT);
+        $name = plain::strip(optional_param('name', '', PARAM_RAW));
+        try {
+            [, $cm] = get_course_and_cm_from_cmid($cmid, 'assign', $course->id);
+            $editor = studio::save_rubric(
+                $cm,
+                $text,
+                $name,
+                (int)($result['auditid'] ?? 0),
+                json_encode(['criteria' => $result['criteria'] ?? []])
+            );
+            redirect($editor, get_string('rubricsaved', 'local_aibridge'), null, \core\output\notification::NOTIFY_SUCCESS);
+        } catch (moodle_exception $e) {
+            $saved = ['jobid' => (int)$job->id, 'text' => $text, 'format' => 'xml', 'isrubric' => true, 'name' => $name,
+                'cmid' => $cmid, 'error' => $e->getMessage()];
+        }
+    } else {
+        throw new moodle_exception('invalidaction', 'error');
     }
-    if ($action === 'rubric') {
-        [, $cm] = get_course_and_cm_from_cmid(required_param('cmid', PARAM_INT), 'assign', $course->id);
-        $editor = studio::save_rubric(
-            $cm,
-            $text,
-            optional_param('name', '', PARAM_TEXT),
-            (int)($result['auditid'] ?? 0),
-            json_encode(['criteria' => $result['criteria'] ?? []])
-        );
-        redirect($editor, get_string('rubricsaved', 'local_aibridge'), null, \core\output\notification::NOTIFY_SUCCESS);
-    }
-    throw new moodle_exception('invalidaction', 'error');
 }
 
 $modinfo = get_fast_modinfo($course);
@@ -100,7 +110,8 @@ foreach ($modinfo->get_cms() as $cm) {
             'type' => get_string('modulename', $cm->modname)];
     }
     if ($cm->modname === 'assign' && has_capability('moodle/grade:managegradingforms', context_module::instance($cm->id))) {
-        $assignments[] = ['cmid' => (int)$cm->id, 'name' => $cm->get_formatted_name(['escape' => false])];
+        $assignments[] = ['cmid' => (int)$cm->id, 'name' => $cm->get_formatted_name(['escape' => false]),
+            'selected' => $saved && $saved['cmid'] === (int)$cm->id];
     }
 }
 
@@ -115,6 +126,7 @@ echo $OUTPUT->render_from_template('local_aibridge/studio', [
     'hasassignments' => !empty($assignments),
     'assignments' => $assignments,
     'canimport' => has_capability('moodle/question:add', $context),
+    'saved' => $saved,
     'provider' => get_string('backend_' . \local_aibridge\local\config::str('backend'), 'local_aibridge'),
 ]);
 echo $OUTPUT->footer();

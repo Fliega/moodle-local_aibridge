@@ -281,32 +281,62 @@ final class engagement {
      * @return string[] Activity names.
      */
     public static function missed_deadlines(int $courseid, int $userid): array {
-        global $DB;
+        global $CFG;
+        require_once($CFG->dirroot . '/mod/assign/locallib.php');
+        require_once($CFG->dirroot . '/mod/quiz/locallib.php');
         $now = time();
         $since = $now - 14 * DAYSECS;
         $names = [];
-        $assigns = $DB->get_records_sql(
-            "SELECT a.id, a.name
-                                           FROM {assign} a
-                                      LEFT JOIN {assign_submission} s ON s.assignment = a.id AND s.userid = :u
-                                                AND s.status = 'submitted' AND s.latest = 1
-                                          WHERE a.course = :c AND a.duedate > :since AND a.duedate < :now AND s.id IS NULL",
-            ['u' => $userid, 'c' => $courseid, 'since' => $since, 'now' => $now]
-        );
-        foreach ($assigns as $a) {
-            $names[] = format_string($a->name, true, ['escape' => false]);
-        }
-        $quizzes = $DB->get_records_sql(
-            "SELECT q.id, q.name
-                                           FROM {quiz} q
-                                      LEFT JOIN {quiz_attempts} qa ON qa.quiz = q.id AND qa.userid = :u AND qa.preview = 0
-                                          WHERE q.course = :c AND q.timeclose > :since AND q.timeclose < :now AND qa.id IS NULL",
-            ['u' => $userid, 'c' => $courseid, 'since' => $since, 'now' => $now]
-        );
-        foreach ($quizzes as $q) {
-            $names[] = format_string($q->name, true, ['escape' => false]);
+        // Only what the learner can see: a name of a hidden activity must not get into a message.
+        foreach (get_fast_modinfo($courseid, $userid)->get_cms() as $cm) {
+            if (!in_array($cm->modname, ['assign', 'quiz'], true) || !$cm->uservisible) {
+                continue;
+            }
+            $deadline = $cm->modname === 'assign' ? self::open_assignment($cm, $userid) : self::open_quiz($cm, $userid);
+            if ($deadline > $since && $deadline < $now) {
+                $names[] = $cm->get_formatted_name(['escape' => false]);
+            }
         }
         return array_slice($names, 0, 5);
+    }
+
+    /**
+     * Deadline of an assignment the learner has not handed in, with extensions, exceptions and work of the group.
+     *
+     * @param \cm_info $cm
+     * @param int $userid
+     * @return int Zero when there is no deadline or nothing is missing.
+     */
+    private static function open_assignment(\cm_info $cm, int $userid): int {
+        $assign = new \assign($cm->context, $cm, $cm->get_course());
+        $assign->update_effective_access($userid);
+        $instance = $assign->get_instance($userid);
+        if (!$instance->duedate || !$assign->is_any_submission_plugin_enabled()) {
+            return 0;
+        }
+        $submission = $instance->teamsubmission ? $assign->get_group_submission($userid, 0, false)
+            : $assign->get_user_submission($userid, false);
+        if ($submission && $submission->status === ASSIGN_SUBMISSION_STATUS_SUBMITTED) {
+            return 0;
+        }
+        $flags = $assign->get_user_flags($userid, false);
+        return max((int)$instance->duedate, (int)($flags->extensionduedate ?? 0));
+    }
+
+    /**
+     * Closing time of a quiz the learner has not attempted, with exceptions.
+     *
+     * @param \cm_info $cm
+     * @param int $userid
+     * @return int Zero when there is no closing time or an attempt exists.
+     */
+    private static function open_quiz(\cm_info $cm, int $userid): int {
+        global $DB;
+        if ($DB->record_exists('quiz_attempts', ['quiz' => $cm->instance, 'userid' => $userid, 'preview' => 0])) {
+            return 0;
+        }
+        $quiz = $DB->get_record('quiz', ['id' => $cm->instance], '*', MUST_EXIST);
+        return (int)quiz_update_effective_access($quiz, $userid)->timeclose;
     }
 
     /**

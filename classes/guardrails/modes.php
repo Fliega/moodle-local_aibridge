@@ -19,6 +19,7 @@ declare(strict_types=1);
 namespace local_aibridge\guardrails;
 
 use local_aibridge\client\request;
+use local_aibridge\local\plain;
 
 /**
  * Pedagogical modes: system prompts that bound what the model may do, and checks on what it returned.
@@ -99,9 +100,9 @@ final class modes {
      * @return array{ok: bool, text: string, reason: string}
      */
     public static function check(string $mode, string $output, array $secrets = []): array {
-        $plain = \core_text::strtolower(trim(strip_tags($output)));
+        $plain = \core_text::strtolower(plain::strip($output));
         foreach ($secrets as $secret) {
-            $secret = \core_text::strtolower(trim(strip_tags((string)$secret)));
+            $secret = \core_text::strtolower(plain::strip((string)$secret));
             // Very short answers ("A", "5") appear in harmless text; only longer ones count as a leak.
             if (
                 \core_text::strlen($secret) >= 3 && in_array($mode, [self::SOCRATIC, self::HINT], true) &&

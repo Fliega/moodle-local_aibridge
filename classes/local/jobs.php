@@ -92,6 +92,12 @@ final class jobs {
     public static function run(int $jobid): void {
         global $DB;
         $job = $DB->get_record('local_aibridge_jobs', ['id' => $jobid]);
+        if ($job && $job->status === 'running') {
+            // The task runs again after its process was ended in the middle. The draft would otherwise wait for hours.
+            $DB->update_record('local_aibridge_jobs', (object)['id' => $job->id, 'status' => 'failed',
+                'error' => get_string('errorinterrupted', 'local_aibridge'), 'timemodified' => time()]);
+            return;
+        }
         if (!$job || $job->status !== 'queued') {
             return;
         }
@@ -127,10 +133,11 @@ final class jobs {
      */
     private static function execute(string $purpose, array $params, \context $context): array {
         $source = self::source($params, $context);
-        $topic = clean_param((string)($params['topic'] ?? ''), PARAM_TEXT);
+        $topic = plain::strip((string)($params['topic'] ?? ''));
         $count = max(1, min(20, (int)($params['count'] ?? 5)));
         $course = $context->get_course_context(false);
-        $options = ['scrubcontext' => $course ?: null];
+        // Nobody waits in front of a page here, so a slow model gets more time than in the tutor.
+        $options = ['scrubcontext' => $course ?: null, 'background' => true];
         switch ($purpose) {
             case 'quiz_xml':
             case 'gift':
@@ -158,6 +165,10 @@ final class jobs {
             default:
                 $call = router::run(prompts::summary($source, $context->id), $options);
                 $parsed = ['summary' => trim($call['text'])];
+        }
+        if (($parsed['questions'] ?? $parsed['criteria'] ?? $parsed['distractors'] ?? null) === []) {
+            // Nothing usable in the answer: the next attempt gets a new one instead of the same from the cache.
+            \local_aibridge\cache\semantic_cache::forget($call['hash']);
         }
         $parsed['provider'] = $call['provider'];
         $parsed['cached'] = $call['cached'];
@@ -194,7 +205,7 @@ final class jobs {
     public static function require_question(int $questionid): \stdClass {
         global $CFG, $DB;
         require_once($CFG->libdir . '/questionlib.php');
-        $question = $DB->get_record('question', ['id' => $questionid], 'id, questiontext, qtype', MUST_EXIST);
+        $question = $DB->get_record('question', ['id' => $questionid], 'id, questiontext, questiontextformat, qtype', MUST_EXIST);
         question_require_capability_on($questionid, 'edit');
         if ($question->qtype !== 'multichoice') {
             throw new \moodle_exception('errornotmultichoice', 'local_aibridge');
@@ -211,13 +222,14 @@ final class jobs {
     private static function question_options(array $params): array {
         global $DB;
         $question = self::require_question((int)($params['questionid'] ?? 0));
-        $answers = $DB->get_records('question_answers', ['question' => $question->id], 'id', 'id, answer, fraction');
+        $answers = $DB->get_records('question_answers', ['question' => $question->id], 'id', 'id, answer, answerformat, fraction');
         $weakids = array_map('intval', (array)($params['weak'] ?? []));
         $correct = '';
         $weak = [];
         $keep = [];
         foreach ($answers as $answer) {
-            $text = trim(strip_tags((string)$answer->answer));
+            $text = (int)$answer->answerformat === FORMAT_HTML
+                ? \local_aibridge\context\extractor::html_to_text((string)$answer->answer) : plain::strip((string)$answer->answer);
             if ((float)$answer->fraction >= 1.0 || ($correct === '' && (float)$answer->fraction > 0)) {
                 $correct = $text;
             } else if (in_array((int)$answer->id, $weakids, true)) {
@@ -229,7 +241,9 @@ final class jobs {
         if (!$weak) {
             throw new \moodle_exception('errornoweak', 'local_aibridge');
         }
-        return [(string)$question->questiontext, $correct, $weak, $keep];
+        $text = (int)$question->questiontextformat === FORMAT_HTML
+            ? \local_aibridge\context\extractor::html_to_text((string)$question->questiontext) : (string)$question->questiontext;
+        return [$text, $correct, $weak, $keep];
     }
 
     /**

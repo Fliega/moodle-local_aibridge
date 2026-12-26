@@ -25,7 +25,8 @@ use local_aibridge\local\config;
  *
  * Exact hits come from MUC, so a hundred students asking the same tutor question hit memory, not the model.
  * On a miss, and when the backend has embeddings, the newest answers of the same context and purpose are
- * compared by cosine similarity; a close enough prompt reuses its answer. Only scrubbed prompts are stored.
+ * compared by cosine similarity; a close enough question reuses its answer when the rest of the prompt is
+ * the same. Only scrubbed prompts are stored.
  *
  * @package    local_aibridge
  * @copyright  2026 Fliega {@link https://github.com/Fliega}
@@ -96,28 +97,54 @@ final class semantic_cache {
     }
 
     /**
-     * Lookup by meaning.
+     * Lookup by meaning. Only the question may differ. The rest of the prompt, such as the page it is about, has to be the
+     * same, and so do numbers and signs: "p<0.05" and "p>0.05" are nearly the same for an embedding model.
      *
      * @param int $contextid
      * @param string $purpose
      * @param string $model
-     * @param float[] $vector Embedding of the scrubbed prompt.
+     * @param float[] $vector Embedding of the scrubbed question.
+     * @param string $prompt Scrubbed prompt.
+     * @param string $question Scrubbed question, a part of the prompt.
      * @return array{response: string, similarity: float}|null
      */
-    public static function nearest(int $contextid, string $purpose, string $model, array $vector): ?array {
+    public static function nearest(
+        int $contextid,
+        string $purpose,
+        string $model,
+        array $vector,
+        string $prompt,
+        string $question
+    ): ?array {
         global $DB;
+        $prompt = self::normalise($prompt);
+        $question = self::normalise($question);
+        $position = $question === '' ? false : strrpos($prompt, $question);
+        if ($position === false) {
+            return null;
+        }
+        $before = substr($prompt, 0, $position);
+        $after = substr($prompt, $position + strlen($question));
         $threshold = config::float('similarity');
         $rows = $DB->get_records_select(
             'local_aibridge_cache',
             'contextid = ? AND purpose = ? AND model = ? AND embedding IS NOT NULL',
             [$contextid, $purpose, $model],
             'timeused DESC',
-            'id, embedding, response',
+            'id, prompt, embedding, response',
             0,
             self::CANDIDATES
         );
         $best = null;
         foreach ($rows as $row) {
+            $asked = (string)$row->prompt;
+            if (!str_starts_with($asked, $before) || !str_ends_with($asked, $after)) {
+                continue;
+            }
+            $asked = substr($asked, strlen($before), strlen($asked) - strlen($before) - strlen($after));
+            if (self::figures($asked) !== self::figures($question)) {
+                continue;
+            }
             $other = json_decode((string)$row->embedding, true);
             if (!is_array($other) || count($other) !== count($vector)) {
                 continue;
@@ -132,6 +159,29 @@ final class semantic_cache {
             unset($best['id']);
         }
         return $best;
+    }
+
+    /**
+     * Numbers and signs of a question, in their order.
+     *
+     * @param string $question
+     * @return string[]
+     */
+    private static function figures(string $question): array {
+        preg_match_all('/\d+(?:[.,]\d+)*|[<>=≤≥≠±+*\/^%−]|(?<=\s)-(?=[\s\d])/u', $question, $matches);
+        return $matches[0];
+    }
+
+    /**
+     * Forgets an answer that turned out to be unusable, so that the next attempt gets a new one.
+     *
+     * @param string $hash
+     * @return void
+     */
+    public static function forget(string $hash): void {
+        global $DB;
+        $DB->delete_records('local_aibridge_cache', ['hash' => $hash]);
+        \cache::make('local_aibridge', 'semantic')->delete($hash);
     }
 
     /**
