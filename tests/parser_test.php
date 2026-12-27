@@ -40,6 +40,7 @@ use local_aibridge\parser\rubric_parser;
  * @covers     \local_aibridge\parser\distractor_parser
  * @covers     \local_aibridge\local\plain
  * @covers     \local_aibridge\guardrails\modes
+ * @covers     \local_aibridge\client\mock_provider
  */
 final class parser_test extends \advanced_testcase {
     /**
@@ -172,6 +173,13 @@ final class parser_test extends \advanced_testcase {
 
         $result = distractor_parser::parse('{"distractors":[{"text":"p<0.1"},{"text":"p<0.05"}]}', 'p<0.05', []);
         $this->assertSame(['p<0.1'], array_column($result['distractors'], 'text'));
+
+        // The example backend found no question in a text with such a sign.
+        $request = \local_aibridge\local\prompts::quiz_xml('A sample with n<30 learners is small. ' .
+            'The median resists outliers better than the mean.', 2, 'Samples', \context_system::instance()->id);
+        $draft = (new \local_aibridge\client\mock_provider())->complete($request, '')->text;
+        $this->assertCount(2, moodle_xml_parser::parse($draft)['questions']);
+        $this->assertStringContainsString('n&lt;30', $draft);
 
         $questions = gift_parser::parse('::T::Is n<30 small? {=n<30 & more ~n<5 ~n>30}')['questions'];
         $xml = moodle_xml_parser::write($questions);

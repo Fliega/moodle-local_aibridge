@@ -89,15 +89,16 @@ accessed over HTTP. A feature whose extension is missing is reported as unavaila
 
 ## Quality
 
-Version 1.0.6, 26 December 2026:
+Version 1.0.6, 26 and 27 December 2026:
 
 | What | How much |
 | --- | --- |
-| Unit tests | 71 tests with 421 checks on Moodle 5.3 (PostgreSQL and MariaDB) |
+| Unit tests | 71 tests with 423 checks on Moodle 5.3 (PostgreSQL and MariaDB) |
 | Browser tests | 9 scenarios in Chrome on Moodle 5.3, with accessibility checks |
 | Size | One course with 300 learners and 92,910 events; figures compared with separate database counts |
 | Local models | qwen2.5 with 7 billion parameters for tutor, drafts and questions about figures; 32 billion for a summary |
 | Failures | Backend stopped, hanging, answering with an error, empty, or with invalid or malicious text |
+| Deletion | Accounts deleted while the external store was on, off, or CoursePulse was off, with a small server in place of ClickHouse |
 | Rights | Every page as learner, tutor of one group, tutor without a group, teacher, manager and administrator |
 
 Not tested: paid AI services, Kafka, TimescaleDB, MongoDB, a running ClickHouse server, S3, other browsers than Chrome and

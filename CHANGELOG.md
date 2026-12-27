@@ -15,7 +15,8 @@ Tutor and questions about figures
 AI studio
 
 - Scripts in the answer of a model are removed before questions reach the question bank. A forum post used as source could have made the model write one.
-- Comparisons such as "p<0.05" and "n<30" stay complete in topics, options, rubrics and imported questions.
+- Comparisons such as "p<0.05" and "n<30" stay complete in topics, options, rubrics and imported questions. The built-in
+  example backend found no question in a text that contained one.
 - When an import or a rubric is refused, the page keeps the edited draft. A double click imports once.
 - Drafts in the background have at least five minutes, also when the timeout is short because of the tutor. Before, larger local models never finished.
 - Requests through the AI subsystem of Moodle have a time limit. A server that did not answer held the page or cron without end.

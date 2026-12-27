@@ -80,6 +80,8 @@ No automatic test uses a network or a model.
 - [ ] TP-29 End the process of the ad hoc task during a draft and run the tasks again: "The draft was interrupted".
   Auto: `test_interrupted_job`.
 - [ ] TP-30 `qwen2.5:32b` or another slow model: a draft may take up to five minutes, also with a timeout of 60 seconds.
+- [ ] TP-31 With the backend *Mock*, paste "A sample with n<30 learners is small. The median resists outliers better than the
+  mean." and ask for two questions. There are two, and "n<30" is complete. Auto: `test_comparisons`.
 
 ## Tutor (learner, with a model)
 
@@ -142,6 +144,9 @@ No automatic test uses a network or a model.
 - [ ] TP-78 On a site that never had Kafka or an external store, delete a learner. `local_aibridge_outbox` has no row with the priority
   `tombstone`. Auto: `test_no_erasure_notice_without_stream`.
 - [ ] TP-79 Reset a course with activity figures, alerts and drafts, with all options ticked. The figures stay as before.
+- [ ] TP-80 With ClickHouse as store, let a learner open a few pages and deliver the events. Remove their rows from the tables of
+  the plugin, as after the end of the retention periods. Approve a deletion request for them and run the delivery: Moodle deletes
+  the account as well, and the events of the learner are gone in the store.
 
 ## Real test
 
