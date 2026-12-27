@@ -33,6 +33,14 @@ CoursePulse
 - Flagged rows of the item analysis are readable in dark mode.
 - Links to the settings are shown only to people who can open them.
 
+Privacy
+
+- When a person was deleted while CoursePulse, Kafka or the external store was switched off, the copies in Kafka and the
+  store were never deleted. The notice to delete them now waits and leaves when they are switched on again. The page
+  *CoursePulse operations* shows how many notices wait. Sites that never used Kafka or an external store keep none.
+- The export of personal data was incomplete for teachers. It now contains the results of drafts, how much of them was
+  changed, and the check-ins they sent, without the name of the learner.
+
 ## 1.0.5 (2026-12-26)
 
 - Activity counts and engagement alerts are part of course backups with user data. A restore links the counts to the restored activities and adds nothing twice. Events that wait for delivery and the log of AI calls stay out.

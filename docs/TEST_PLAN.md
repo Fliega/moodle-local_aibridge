@@ -132,6 +132,17 @@ No automatic test uses a network or a model.
 - [ ] TP-75 Delete a course with activity figures. The hourly figures stay until their retention has ended (400 days
   by default). Shorten the retention and run the cleanup task: those older than the new limit are gone.
 
+- [ ] TP-76 As the teacher, send a check-in that begins with "Dear" and the first name, dismiss another alert and create a quiz draft. Export the data of the teacher: the
+  message is there with `[learner]` instead of the name, the dismissed alert without a text, the draft with its result, and
+  the edited share of the AI calls. Auto: `test_export_of_a_teacher`.
+- [ ] TP-77 With ClickHouse as store, run the delivery task. Change the store to the Moodle database, delete a learner, run the
+  delivery and the cleanup task. *CoursePulse operations* says that one erasure notice waits, and the delivery stays green. Change
+  back to ClickHouse and run the delivery: the events of the learner are gone there, and nothing waits. The same with CoursePulse
+  switched off. Auto: `test_erasure_notice_waits_for_stream`.
+- [ ] TP-78 On a site that never had Kafka or an external store, delete a learner. `local_aibridge_outbox` has no row with the priority
+  `tombstone`. Auto: `test_no_erasure_notice_without_stream`.
+- [ ] TP-79 Reset a course with activity figures, alerts and drafts, with all options ticked. The figures stay as before.
+
 ## Real test
 
 One course with 300 learners in four separate groups and 92,910 events, one with 60 learners, a local model on a laptop, Chrome.
@@ -154,7 +165,8 @@ The figures come from one laptop with Docker, Moodle 5.3, PHP 8.3 and PostgreSQL
 - *CoursePulse operations* shows the state of the backend, the delivery and the tasks.
 - `local_aibridge_audit`: one row per call with purpose, model, status, time and whether it came from the cache. Prompts are not kept.
 - `local_aibridge_jobs`: status and message of each draft. `queued` for long means that cron does not run.
-- `local_aibridge_outbox`: status `new` waits for the task, `retry` has a message in `lasterror`, `dlq` needs a decision.
+- `local_aibridge_outbox`: status `pending` waits for the task, `retry` has a message in `lasterror`, `dlq` needs a decision. Rows
+  with the priority `tombstone` are erasure notices. Without Kafka and external store, they stay in `retry`.
 - Site administration > Server > Tasks > Task logs, and the browser console with debugging on.
 - An unexpected answer that comes back at once is from the cache: turn off *Semantic cache* to compare.
 - For a report: version, Moodle and database, backend and model, the question or source text without personal data, the row of

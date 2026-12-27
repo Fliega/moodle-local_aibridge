@@ -174,6 +174,13 @@ class provider implements
                     'status' => $a->status, 'message' => (string)$a->draft, 'time' => transform::datetime((int)$a->timecreated)],
                     $alerts
                 ));
+                $answered = $DB->get_records('local_aibridge_alerts', ['courseid' => $context->instanceid, 'senderid' => $userid]);
+                // The figures belong to the learner. A draft that was not sent is no text of this person.
+                $data['checkins'] = array_values(array_map(
+                    static fn($a) => ['status' => $a->status, 'time' => transform::datetime((int)$a->timemodified),
+                    'message' => $a->status === 'sent' ? self::without_learner((string)$a->draft, (int)$a->userid) : null],
+                    $answered
+                ));
             }
             $outbox = $DB->get_records_select(
                 'local_aibridge_outbox',
@@ -190,7 +197,8 @@ class provider implements
             if ($jobs) {
                 $data['aijobs'] = array_values(array_map(
                     static fn($j) => ['purpose' => $j->purpose, 'status' => $j->status,
-                    'request' => json_decode((string)$j->request, true), 'time' => transform::datetime((int)$j->timecreated)],
+                    'request' => json_decode((string)$j->request, true), 'result' => self::job_result($j),
+                    'time' => transform::datetime((int)$j->timecreated)],
                     $jobs
                 ));
             }
@@ -198,6 +206,7 @@ class provider implements
             if ($audit) {
                 $data['aicalls'] = array_values(array_map(static fn($a) => ['purpose' => $a->purpose, 'mode' => $a->mode,
                     'provider' => $a->provider, 'model' => $a->model, 'status' => $a->status,
+                    'editratio' => $a->editratio === null ? null : (float)$a->editratio,
                     'time' => transform::datetime((int)$a->timecreated)], $audit));
             }
             $data = array_filter($data);
@@ -205,6 +214,51 @@ class provider implements
                 writer::with_context($context)->export_data($subcontext, (object)$data);
             }
         }
+    }
+
+    /**
+     * Result of a drafting job for the export to the person who asked for it.
+     *
+     * @param \stdClass $job
+     * @return array|null Null when there is none, or when it is about a learner who can no longer be told from the text.
+     */
+    private static function job_result(\stdClass $job): ?array {
+        global $DB;
+        $result = json_decode((string)$job->result, true);
+        if (!is_array($result) || $job->purpose !== 'nudge') {
+            return is_array($result) ? $result : null;
+        }
+        $alertid = (int)(json_decode((string)$job->request, true)['alertid'] ?? 0);
+        $learnerid = (int)$DB->get_field('local_aibridge_alerts', 'userid', ['id' => $alertid]);
+        if (!$learnerid) {
+            return null;
+        }
+        array_walk_recursive($result, static function (&$value) use ($learnerid) {
+            $value = is_string($value) ? self::without_learner($value, $learnerid) : $value;
+        });
+        return $result;
+    }
+
+    /**
+     * Takes the name of a learner out of a check-in message, for the export to its author.
+     *
+     * @param string $text
+     * @param int $learnerid
+     * @return string
+     */
+    private static function without_learner(string $text, int $learnerid): string {
+        $learner = \core_user::get_user($learnerid, 'id, firstname, lastname');
+        $first = trim($learner->firstname ?? '');
+        $last = trim($learner->lastname ?? '');
+        $full = trim("{$first} {$last}");
+        if ($full === '') {
+            return $text;
+        }
+        $names = array_filter([$full, $first, $last, ...preg_split('/\s+/u', $full)], 'strlen');
+        usort($names, static fn($a, $b) => strlen($b) <=> strlen($a));
+        $names = implode('|', array_map(static fn($name) => preg_quote($name, '/'), $names));
+        $replacement = '[' . get_string('privacy:learner', 'local_aibridge') . ']';
+        return preg_replace_callback("/(?<![\p{L}\p{N}])(?:{$names})(?![\p{L}\p{N}])/iu", static fn() => $replacement, $text) ?? '';
     }
 
     /**
@@ -219,7 +273,8 @@ class provider implements
             $DB->delete_records('local_aibridge_metrics', ['courseid' => $context->instanceid]);
             $DB->delete_records('local_aibridge_alerts', ['courseid' => $context->instanceid]);
         }
-        $DB->delete_records('local_aibridge_outbox', ['contextid' => $context->id]);
+        // Erasure notices belong to the system context, but have to reach the external stores.
+        $DB->delete_records_select('local_aibridge_outbox', "contextid = ? AND priority <> 'tombstone'", [$context->id]);
         $DB->delete_records('local_aibridge_jobs', ['contextid' => $context->id]);
         $DB->set_field('local_aibridge_audit', 'userid', 0, ['contextid' => $context->id]);
     }
@@ -242,6 +297,9 @@ class provider implements
 
     /**
      * Deletes several users' data in a context.
+     *
+     * No erasure notice is sent: this removes one context, for example an expired course, while a notice makes Kafka and
+     * the external store forget everything about the person, also from other courses.
      *
      * @param approved_userlist $userlist
      * @return void

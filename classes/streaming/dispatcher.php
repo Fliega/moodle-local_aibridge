@@ -20,6 +20,7 @@ namespace local_aibridge\streaming;
 
 use local_aibridge\local\config;
 use local_aibridge\local\pseudonym;
+use local_aibridge\privacy\erasure;
 use local_aibridge\storage\factory;
 use local_aibridge\telemetry\caliper_mapper;
 use local_aibridge\telemetry\verbs;
@@ -164,7 +165,21 @@ final class dispatcher {
     }
 
     /**
+     * Where events go at the moment.
+     *
+     * @return string kafka, direct (external store) or local (nothing leaves Moodle).
+     */
+    public static function mode(): string {
+        if (kafka_producer::enabled()) {
+            return 'kafka';
+        }
+        return factory::get()->name() === 'moodle_sql' ? 'local' : 'direct';
+    }
+
+    /**
      * Delivers events waiting for delivery.
+     *
+     * While nothing leaves Moodle, erasure notices wait if an earlier delivery may have left data elsewhere.
      *
      * @param int $limit
      * @param int $now
@@ -172,12 +187,11 @@ final class dispatcher {
      */
     public static function deliver(int $limit, int $now): array {
         global $DB;
-        $driver = factory::get();
-        $kafka = kafka_producer::enabled();
-        $mode = $kafka ? 'kafka' : ($driver->name() === 'moodle_sql' ? 'local' : 'direct');
+        $mode = self::mode();
+        $hold = $mode === 'local' && erasure::stream_used() ? " AND priority <> 'tombstone'" : '';
         $rows = $DB->get_records_select(
             'local_aibridge_outbox',
-            "status = 'retry' AND nextattempt <= ?",
+            "status = 'retry' AND nextattempt <= ?" . $hold,
             [$now],
             'id ASC',
             '*',
@@ -187,11 +201,15 @@ final class dispatcher {
         if (!$rows) {
             return ['sent' => 0, 'failed' => 0, 'dlq' => 0, 'mode' => $mode];
         }
+        if ($mode !== 'local' && !config::bool('streamused')) {
+            // Before the delivery: also a failed one may have reached the other side in part.
+            set_config('streamused', 1, 'local_aibridge');
+        }
         try {
-            if ($kafka) {
+            if ($mode === 'kafka') {
                 self::to_kafka($rows);
             } else if ($mode === 'direct') {
-                self::to_store($driver, $rows);
+                self::to_store(factory::get(), $rows);
             }
             [$insql, $params] = $DB->get_in_or_equal(array_keys($rows));
             $DB->execute(

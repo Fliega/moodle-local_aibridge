@@ -83,18 +83,26 @@ One row per course, learner, activity, activity type and hour, with event and wr
 | No small groups in reports | Cells, rows and stages describing fewer than k learners (default 5) are suppressed |
 | No exact counts if wanted | Laplace noise with the configured epsilon on heatmap counts |
 | No raw SQL from the model | NL questions become a JSON spec; unknown keys, metrics, groupings or filters reject the whole spec; queries only touch the cubes of courses the user may see; there is no grouping by person |
-| Right to erasure | `user_deleted` observer and data requests: cubes, outbox rows, alerts and jobs deleted; audit rows anonymised; tombstone queued for Kafka or the store |
+| Right to erasure | `user_deleted` observer and data requests: cubes, outbox rows, alerts and jobs deleted; audit rows anonymised; tombstone queued for Kafka or the store, see below |
 | Data minimisation in archives | Parquet archives keep ids of objects and contexts but replace people by pseudonyms and drop IP addresses and free text |
 | Retention | Configurable for outbox, cubes, cache, audit and archives; alerts after 180 days; finished jobs after 7 days. Deleting a course or an activity does not shorten these periods |
 | Accountability | Events for every AI call, saved draft, alert, message, dashboard and report view, archive, purge, dead-letter action and erasure |
 
 Pseudonymous data is still personal data under GDPR and the Swiss FADP. Keep the site secret (`pseudonymsalt`) confidential: with it, pseudonyms can be linked back to users.
 
+### Erasure in Kafka and external stores
+
+- A tombstone is queued for a deleted account and for an approved deletion request. It makes Kafka consumers and the store forget everything about the person, in all courses.
+- It is queued on every site that has used Kafka or an external store. If nothing leaves Moodle at the moment, because CoursePulse, Kafka or the store is switched off, it waits in the outbox without a time limit. *CoursePulse operations* shows how many wait. The cleanup task does not remove it.
+- Sites that never used Kafka or an external store keep no tombstones. Use is noted at the first delivery. For deliveries before version 1.0.6, an address in the settings counts. If Kafka or the store was switched off and its address removed before the update, delete the data there by hand.
+- Deleting the data of one context, for example an expired course, sends no tombstone, because the data of the person from other courses would be deleted as well.
+- If deliveries fail too often, the tombstone goes to the dead-letter queue. Send it again from there: *discard* drops it for good.
+
 ### Legal bases (guidance, not legal advice)
 
 - Engagement analytics and alerts usually rest on the institution's public task or legitimate interest in supporting learners. Inform learners in the privacy notice and consider a data protection impact assessment.
 - AI drafts for teachers process course material, not learner data, unless the source is a forum or assignment; the scrubber still applies.
-- Learners can request their data through Moodle's data requests; the privacy provider exports cubes, alerts, check-in messages, jobs and AI calls.
+- Learners can request their data through Moodle's data requests; the privacy provider exports cubes, alerts, check-in messages, jobs with their results, and AI calls. Teachers also get the alerts they answered and the messages they sent, without the name and the figures of the learner.
 
 The tutor works with the text the learner can open: no assignment text before it is shown, no hidden or unfinished rubric, and only completed lesson pages.
 

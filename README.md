@@ -93,7 +93,7 @@ Version 1.0.6, 26 December 2026:
 
 | What | How much |
 | --- | --- |
-| Unit tests | 68 tests with 407 checks on Moodle 5.3 (PostgreSQL and MariaDB) |
+| Unit tests | 71 tests with 421 checks on Moodle 5.3 (PostgreSQL and MariaDB) |
 | Browser tests | 9 scenarios in Chrome on Moodle 5.3, with accessibility checks |
 | Size | One course with 300 learners and 92,910 events; figures compared with separate database counts |
 | Local models | qwen2.5 with 7 billion parameters for tutor, drafts and questions about figures; 32 billion for a summary |
@@ -181,8 +181,9 @@ The functions are AJAX functions for the pages of the plugin and need a login se
 - Figures based on fewer learners than the minimum group size are hidden.
 - When a course or an activity is deleted, its hourly figures, disclosure log, alerts and finished jobs stay until their
   retention period ends. They are deleted or made anonymous earlier when a person is deleted
-  or asks for it.
+  or asks for it. A course reset does not delete them either.
 - The Privacy API is implemented for export and deletion. Deletion requests are also passed to Kafka or the external store.
+  If these are switched off at that moment, the request waits and is passed on when they are switched on again.
   Existing Parquet archives are deleted only at the end of their retention period; by default they are kept.
 
 [Architecture and privacy](docs/ARCHITECTURE_AND_PRIVACY.md) describes data flows, stored fields and definitions of the
