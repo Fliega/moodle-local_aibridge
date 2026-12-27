@@ -85,7 +85,7 @@ One row per course, learner, activity, activity type and hour, with event and wr
 | No raw SQL from the model | NL questions become a JSON spec; unknown keys, metrics, groupings or filters reject the whole spec; queries only touch the cubes of courses the user may see; there is no grouping by person |
 | Right to erasure | `user_deleted` observer and data requests: cubes, outbox rows, alerts and jobs deleted; audit rows anonymised; tombstone queued for Kafka or the store |
 | Data minimisation in archives | Parquet archives keep ids of objects and contexts but replace people by pseudonyms and drop IP addresses and free text |
-| Retention | Configurable for outbox, cubes, cache, audit and archives; alerts after 180 days; finished jobs after 7 days |
+| Retention | Configurable for outbox, cubes, cache, audit and archives; alerts after 180 days; finished jobs after 7 days. Deleting a course or an activity does not shorten these periods |
 | Accountability | Events for every AI call, saved draft, alert, message, dashboard and report view, archive, purge, dead-letter action and erasure |
 
 Pseudonymous data is still personal data under GDPR and the Swiss FADP. Keep the site secret (`pseudonymsalt`) confidential: with it, pseudonyms can be linked back to users.

@@ -35,6 +35,7 @@ export const init = async(cmid) => {
     if (!root) {
         return;
     }
+    document.getElementById('page')?.append(el('div', {'class': 'local-aibridge-end d-print-none', 'aria-hidden': 'true'}));
     const str = await strings(['you', 'tutor', 'thinking']);
     const toggle = root.querySelector('[data-action="toggle-tutor"]');
     const panel = root.querySelector('.local-aibridge-tutor-panel');

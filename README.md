@@ -179,6 +179,9 @@ The functions are AJAX functions for the pages of the plugin and need a login se
 - **Data sent to external stores:** pseudonyms instead of user ids, names or IP addresses. Pseudonymous data remains
   personal data.
 - Figures based on fewer learners than the minimum group size are hidden.
+- When a course or an activity is deleted, its hourly figures, disclosure log, alerts and finished jobs stay until their
+  retention period ends. They are deleted or made anonymous earlier when a person is deleted
+  or asks for it.
 - The Privacy API is implemented for export and deletion. Deletion requests are also passed to Kafka or the external store.
   Existing Parquet archives are deleted only at the end of their retention period; by default they are kept.
 

@@ -9,6 +9,8 @@ Tutor and questions about figures
 - While the model answers, other pages of the same person no longer wait.
 - "none" as a filter in the answer of a small model is accepted. Unusable answers are not kept, so that a second attempt can work.
 - The button of the tutor no longer covers the link to the next activity.
+- On phones, the button of the tutor lies below the open course index, the open block drawer and the open notebook of Study
+  Notebook. It covered entries and buttons there. The end of a page has room to scroll *Log out* clear of the button.
 
 AI studio
 

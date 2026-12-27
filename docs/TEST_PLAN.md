@@ -90,6 +90,11 @@ No automatic test uses a network or a model.
 - [ ] TP-38 During an answer, open the course in a second tab: it does not wait for the model.
 - [ ] TP-39 No tutor in a quiz and while it is turned off.
 - [ ] TP-40 Decline the policy: no request is sent.
+- [ ] TP-41 At 390 pixels, open the course index and then the block drawer. The button of the tutor is behind them, and every entry
+  can be tapped. Close them: the button can be used again.
+- [ ] TP-42 At 390 pixels, scroll to the end of the page. *Log out* is next to the button or above it and can be tapped.
+- [ ] TP-43 Open the tutor at 390 and 1366 pixels. The panel with the question lies above everything else on the page, also above the
+  buttons of Study Notebook and Annotator.
 
 ## CoursePulse (teacher and tutor)
 
@@ -124,6 +129,8 @@ No automatic test uses a network or a model.
   the person. Auto: `privacy_provider_test`.
 - [ ] TP-73 Archive with 24,000 log rows of three days and *Remove archived rows*: three files, and only these rows are gone.
 - [ ] TP-74 Install 1.0.5, use tutor and drafts, update. The cache is empty, everything else is unchanged.
+- [ ] TP-75 Delete a course with activity figures. The hourly figures stay until their retention has ended (400 days
+  by default). Shorten the retention and run the cleanup task: those older than the new limit are gone.
 
 ## Real test
 
