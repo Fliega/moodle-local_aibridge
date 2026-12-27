@@ -58,6 +58,9 @@ final class nl_query_builder {
     /** @var string[] Allowed metrics. */
     public const METRICS = ['events', 'writes', 'active_learners', 'quiz_attempts', 'submissions', 'forum_posts'];
 
+    /** @var array Values that models write for a filter or a comparison that is not needed. */
+    private const NOTHING = [null, '', 'none', 'null', 'all', 'any', []];
+
     /** @var string[] Allowed groupings. */
     public const GROUPS = ['course', 'activity', 'activitytype', 'dayofweek', 'hourofday', 'day', 'none'];
 
@@ -95,6 +98,9 @@ final class nl_query_builder {
         }
         $filters = [];
         foreach ((array)($spec['filters'] ?? []) as $key => $value) {
+            if (in_array($value, self::NOTHING, true)) {
+                continue;
+            }
             if ($key === 'activitytype' && in_array($value, engagement::TYPES, true)) {
                 $filters['activitytype'] = (string)$value;
             } else if (in_array($key, ['cmid', 'courseid'], true) && is_numeric($value) && (int)$value > 0) {
@@ -103,8 +109,9 @@ final class nl_query_builder {
                 $errors[] = get_string('nlproblemfilter', 'local_aibridge', clean_param((string)$key, PARAM_ALPHANUMEXT));
             }
         }
-        $compare = ($spec['compare'] ?? null) === 'previous_window' ? 'previous_window' : null;
-        if (isset($spec['compare']) && $spec['compare'] !== null && $compare === null) {
+        $spec['compare'] = in_array($spec['compare'] ?? null, self::NOTHING, true) ? null : $spec['compare'];
+        $compare = $spec['compare'] === 'previous_window' ? 'previous_window' : null;
+        if ($spec['compare'] !== null && $compare === null) {
             $errors[] = get_string('nlproblemcompare', 'local_aibridge');
         }
         $order = ($spec['order'] ?? 'desc') === 'asc' ? 'asc' : 'desc';
@@ -227,7 +234,8 @@ final class nl_query_builder {
                 'dayofweek' => get_string(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday',
                     'sunday'][(int)$key] ?? 'monday', 'calendar'),
                 'hourofday' => sprintf('%02d:00', (int)$key),
-                'day' => userdate((int)$key, get_string('strftimedate', 'langconfig')),
+                // Days are counted in UTC. In a time zone west of it, the date would be the day before.
+                'day' => userdate((int)$key, get_string('strftimedate', 'langconfig'), 'UTC'),
                 'activitytype' => get_string('type_' . $key, 'local_aibridge'),
                 default => get_string('total'),
             };

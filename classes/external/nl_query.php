@@ -64,6 +64,8 @@ class nl_query extends external_api {
         if ($question === '') {
             throw new \invalid_parameter_exception('question');
         }
+        // The model can take a minute. Other pages of this person must not wait for it.
+        \core\session\manager::write_close();
         $call = \local_aibridge\client\router::run(\local_aibridge\local\prompts::nl_query($question, $context->id), [
             'scrubcontext' => $context,
             // Categories and the site have no list of participants, so the question decides whose names are looked up.
@@ -73,6 +75,7 @@ class nl_query extends external_api {
         $raw = \local_aibridge\parser\json_repair::decode($call['raw']) ?? [];
         $checked = \local_aibridge\analytics\nl_query_builder::validate($raw);
         if (!$checked['spec']) {
+            \local_aibridge\cache\semantic_cache::forget($call['hash']);
             $shown = \local_aibridge\parser\json_repair::decode($call['text']) ?? [];
             return ['spec' => json_encode($shown), 'rows' => '[]', 'suppressed' => 0, 'errors' => $checked['errors']];
         }

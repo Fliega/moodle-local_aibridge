@@ -26,7 +26,7 @@
         "funnels": [{"name": "Engineering", "steps": [
             {"shortname": "MATH-101", "fullname": "Analysis I", "startedlabel": 412, "passedlabel": 301, "width": 73,
              "startedwidth": 100, "passratelabel": "73 %", "hascontinuation": false},
-            {"shortname": "PHYS-102", "fullname": "Physik II", "startedlabel": 288, "passedlabel": 203, "width": 49,
+            {"shortname": "PHYS-102", "fullname": "Physik II", "startedlabel": 288, "passedlabel": 203, "width": 70,
              "startedwidth": 70, "passratelabel": "70 %", "hascontinuation": true, "continuationlabel": "92 %"}
         ]}],
         "hascourses": true, "courses": [{"label": "MATH-101", "value": 398}]
@@ -59,7 +59,7 @@
             {{/funnels}}
             {{/hasfunnels}}
             {{^hasfunnels}}
-            <p class="text-body-secondary mb-0">{{#str}} nofunnels, local_aibridge {{/str}} <a href="{{settingsurl}}">{{#str}} configurefunnels, local_aibridge {{/str}}</a></p>
+            <p class="text-body-secondary mb-0">{{#str}} nofunnels, local_aibridge {{/str}} {{#settingsurl}}<a href="{{settingsurl}}">{{#str}} configurefunnels, local_aibridge {{/str}}</a>{{/settingsurl}}</p>
             {{/hasfunnels}}
         </div>
     </section>

@@ -21,6 +21,7 @@ namespace local_aibridge;
 use local_aibridge\observer\event_observer;
 use local_aibridge\storage\driver;
 use local_aibridge\storage\factory;
+use local_aibridge\storage\moodle_sql;
 use local_aibridge\streaming\dispatcher;
 
 /**
@@ -180,6 +181,7 @@ final class pipeline_test extends \advanced_testcase {
     public function test_user_deleted(): void {
         global $DB;
         $this->resetAfterTest();
+        set_config('streamused', 1, 'local_aibridge');
         [, $user] = $this->course_with_view();
         dispatcher::run();
         $this->setAdminUser();
@@ -198,5 +200,76 @@ final class pipeline_test extends \advanced_testcase {
         $this->assertCount(1, $erased);
         $this->assertSame((int)$user->id, (int)$erased[0]->relateduserid);
         $this->assertNotEmpty($erased[0]->get_description());
+    }
+
+    /**
+     * A site without Kafka and external store has nobody to tell, so no erasure notices are kept.
+     */
+    public function test_no_erasure_notice_without_stream(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->course_with_view();
+        dispatcher::run();
+        $this->setAdminUser();
+        delete_user($this->getDataGenerator()->create_user());
+        $this->assertSame(0, $DB->count_records('local_aibridge_outbox', ['priority' => 'tombstone']));
+
+        // Notices of earlier versions are cleared as before.
+        $DB->insert_record('local_aibridge_outbox', (object)['eventname' => 'x', 'component' => 'local_aibridge',
+            'priority' => 'tombstone', 'status' => 'retry', 'payload' => '{"pseudonym":"x"}']);
+        dispatcher::run();
+        $this->assertSame('sent', $DB->get_field('local_aibridge_outbox', 'status', ['priority' => 'tombstone']));
+
+        // An address from the time before the first delivery was noted counts as used.
+        set_config('clickhouseurl', 'https://clickhouse.example.org', 'local_aibridge');
+        $this->assertTrue(privacy\erasure::queue_tombstone(5));
+    }
+
+    /**
+     * An erasure notice queued while the stream is off waits, whatever runs meanwhile, and leaves when it is on again.
+     */
+    public function test_erasure_notice_waits_for_stream(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->expectOutputRegex('/CoursePulse is disabled/');
+        $driver = new class extends moodle_sql {
+            /** @var string[] Erased pseudonyms. */
+            public array $erased = [];
+            #[\Override]
+            public function name(): string {
+                return 'test';
+            }
+            #[\Override]
+            public function erase(string $pseudonym): int {
+                $this->erased[] = $pseudonym;
+                return 1;
+            }
+        };
+        factory::set_for_testing($driver);
+        [, $user] = $this->course_with_view();
+        [, $other] = $this->course_with_view();
+        dispatcher::run();
+        $expected = [local\pseudonym::of((int)$user->id), local\pseudonym::of((int)$other->id)];
+
+        $this->setAdminUser();
+
+        // First everything is off, then the figures of Moodle are on, but not the store.
+        factory::set_for_testing(null);
+        set_config('pulseenabled', 0, 'local_aibridge');
+        delete_user($user);
+        (new task\dispatch_outbox())->execute();
+        set_config('pulseenabled', 1, 'local_aibridge');
+        delete_user($other);
+        dispatcher::run();
+        dispatcher::run(time() + YEARSECS);
+        $DB->set_field('local_aibridge_outbox', 'timecreated', time() - 3 * YEARSECS, ['priority' => 'tombstone']);
+        (new task\cleanup())->execute();
+        privacy\provider::delete_data_for_all_users_in_context(\context_system::instance());
+        $this->assertSame(2, $DB->count_records('local_aibridge_outbox', ['priority' => 'tombstone', 'status' => 'retry']));
+
+        factory::set_for_testing($driver);
+        dispatcher::run();
+        $this->assertSame($expected, $driver->erased);
+        $this->assertSame(0, $DB->count_records('local_aibridge_outbox', ['priority' => 'tombstone', 'status' => 'retry']));
     }
 }

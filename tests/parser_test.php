@@ -18,6 +18,8 @@ declare(strict_types=1);
 
 namespace local_aibridge;
 
+use local_aibridge\guardrails\modes;
+use local_aibridge\local\plain;
 use local_aibridge\parser\distractor_parser;
 use local_aibridge\parser\gift_parser;
 use local_aibridge\parser\json_repair;
@@ -36,6 +38,9 @@ use local_aibridge\parser\rubric_parser;
  * @covers     \local_aibridge\parser\moodle_xml_parser
  * @covers     \local_aibridge\parser\rubric_parser
  * @covers     \local_aibridge\parser\distractor_parser
+ * @covers     \local_aibridge\local\plain
+ * @covers     \local_aibridge\guardrails\modes
+ * @covers     \local_aibridge\client\mock_provider
  */
 final class parser_test extends \advanced_testcase {
     /**
@@ -86,6 +91,22 @@ final class parser_test extends \advanced_testcase {
         );
         $again = gift_parser::parse(gift_parser::write($result['questions']));
         $this->assertSame(array_column($result['questions'], 'questiontext'), array_column($again['questions'], 'questiontext'));
+    }
+
+    /**
+     * Questions without braces and blank lines, as a model with seven billion parameters wrote them.
+     */
+    public function test_gift_without_braces(): void {
+        $result = gift_parser::parse("::Mean::The mean is \\=the sum divided by the count \\~the middle \\~the most frequent\n" .
+            "::Test::Is x = 3 & n<30 a small sample? =yes ~no\n::Note::A text without options");
+        $this->assertSame(['Mean', 'Test'], array_column($result['questions'], 'name'));
+        $this->assertSame('The mean is', $result['questions'][0]['questiontext']);
+        $this->assertSame(
+            ['the sum divided by the count', 'the middle', 'the most frequent'],
+            array_column($result['questions'][0]['answers'], 'text')
+        );
+        $this->assertSame([100.0, 0.0, 0.0], array_column($result['questions'][0]['answers'], 'fraction'));
+        $this->assertSame('Is x = 3 & n<30 a small sample?', $result['questions'][1]['questiontext']);
     }
 
     /**
@@ -140,5 +161,43 @@ final class parser_test extends \advanced_testcase {
         $result = distractor_parser::parse('{"distractors":[{"text":["8"]},{"text":"9","rationale":{"a":1}}]}', '4');
         $this->assertSame(['9'], array_column($result['distractors'], 'text'));
         $this->assertSame('', $result['distractors'][0]['rationale']);
+    }
+
+    /**
+     * Comparisons such as "p<0.05" are text and stay complete, also in the question bank.
+     */
+    public function test_comparisons(): void {
+        $this->assertSame('Is p<0.05 and x < y?', plain::strip('<p>Is p<0.05 <b>and</b> x < y?</p>'));
+        $this->assertSame('p&lt;0.05 &amp; more', plain::escape('p<0.05 & more'));
+        $this->assertSame('n&lt;30 <b>here</b>', plain::escape('n<30 <b>here</b>'));
+
+        $result = distractor_parser::parse('{"distractors":[{"text":"p<0.1"},{"text":"p<0.05"}]}', 'p<0.05', []);
+        $this->assertSame(['p<0.1'], array_column($result['distractors'], 'text'));
+
+        // The example backend found no question in a text with such a sign.
+        $request = \local_aibridge\local\prompts::quiz_xml('A sample with n<30 learners is small. ' .
+            'The median resists outliers better than the mean.', 2, 'Samples', \context_system::instance()->id);
+        $draft = (new \local_aibridge\client\mock_provider())->complete($request, '')->text;
+        $this->assertCount(2, moodle_xml_parser::parse($draft)['questions']);
+        $this->assertStringContainsString('n&lt;30', $draft);
+
+        $questions = gift_parser::parse('::T::Is n<30 small? {=n<30 & more ~n<5 ~n>30}')['questions'];
+        $xml = moodle_xml_parser::write($questions);
+        $this->assertStringContainsString('<p>Is n&lt;30 small?</p>', $xml);
+        $this->assertStringContainsString('<![CDATA[n&lt;30 &amp; more]]>', $xml);
+        // A second round, as after a review by the teacher, changes nothing.
+        $this->assertSame($xml, moodle_xml_parser::write(moodle_xml_parser::parse($xml)['questions']));
+        // A forum post can make a model write a script. The question bank would run it.
+        $evil = moodle_xml_parser::write([['type' => 'multichoice', 'name' => 'E',
+            'questiontext' => 'x <img src=x onerror=alert(1)>', 'generalfeedback' => '',
+            'single' => true, 'answers' => [['text' => '<script>alert(2)</script><b>a</b>',
+            'fraction' => 100.0, 'feedback' => '<a href="javascript:alert(3)">b</a>']]]]);
+        $this->assertStringContainsString('<b>a</b>', $evil);
+        $this->assertStringNotContainsString('alert', $evil);
+        // Short answers are compared as plain text.
+        $short = gift_parser::parse('::S::Sign? {=p<0.05 =p < 0.05}')['questions'];
+        $this->assertStringContainsString('<![CDATA[p<0.05]]>', moodle_xml_parser::write($short));
+        // The check for solutions reads the whole reply.
+        $this->assertFalse(modes::check(modes::SOCRATIC, 'As n<30, is it mitosis?', ['mitosis'])['ok']);
     }
 }

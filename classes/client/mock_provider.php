@@ -18,6 +18,8 @@ declare(strict_types=1);
 
 namespace local_aibridge\client;
 
+use local_aibridge\local\plain;
+
 /**
  * Deterministic backend for development, demos and CI, without any model or GPU.
  *
@@ -92,7 +94,7 @@ class mock_provider implements client_interface {
     private static function facts(string $prompt): array {
         $source = preg_match('/<<<SOURCE\s*(.*?)\s*SOURCE>>>/s', $prompt, $m) ? $m[1] : $prompt;
         $facts = [];
-        foreach (preg_split('/(?<=[.!?])\s+/u', strip_tags($source)) ?: [] as $sentence) {
+        foreach (preg_split('/(?<=[.!?])\s+/u', plain::strip($source)) ?: [] as $sentence) {
             $sentence = trim(preg_replace('/\s+/u', ' ', $sentence) ?? '');
             $words = preg_split('/\s+/u', $sentence) ?: [];
             if (count($words) < 6 || count($words) > 45) {

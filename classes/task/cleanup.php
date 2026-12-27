@@ -65,12 +65,9 @@ class cleanup extends \core\task\scheduled_task {
         );
         $DB->delete_records_select('local_aibridge_jobs', "status IN ('done', 'failed') AND timemodified < ?", [$jobs]);
         // Jobs stuck in "running" after a crashed worker are marked failed after an hour.
-        $DB->set_field_select(
-            'local_aibridge_jobs',
-            'status',
-            'failed',
-            "status = 'running' AND timemodified < ?",
-            [$now - HOURSECS]
+        $DB->execute(
+            "UPDATE {local_aibridge_jobs} SET status = 'failed', error = ? WHERE status = 'running' AND timemodified < ?",
+            [get_string('errorinterrupted', 'local_aibridge'), $now - HOURSECS]
         );
 
         $alerts = $now - 180 * DAYSECS;

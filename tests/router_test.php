@@ -37,6 +37,8 @@ use local_aibridge\client\router;
  * @covers     \local_aibridge\cache\semantic_cache
  * @covers     \local_aibridge\local\policy
  * @covers     \local_aibridge\local\jobs
+ * @covers     \local_aibridge\client\core_ai_client
+ * @covers     \local_aibridge\external\generate_content
  */
 final class router_test extends \advanced_testcase {
     /**
@@ -58,6 +60,8 @@ final class router_test extends \advanced_testcase {
         return new class implements client_interface {
             /** @var string[] Prompts seen. */
             public array $prompts = [];
+            /** @var string Start of the reply. */
+            public string $prefix = 'Reply to ';
             #[\Override]
             public function name(): string {
                 return 'echo';
@@ -65,7 +69,7 @@ final class router_test extends \advanced_testcase {
             #[\Override]
             public function complete(request $request, string $model): response {
                 $this->prompts[] = $request->flatten();
-                return new response('Reply to ' . end($request->messages)['content'], 'echo', $model, 10, 5, 3);
+                return new response($this->prefix . end($request->messages)['content'], 'echo', $model, 10, 5, 3);
             }
             #[\Override]
             public function embed(array $texts): ?array {
@@ -191,7 +195,11 @@ final class router_test extends \advanced_testcase {
         global $DB;
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
-        $student = $this->getDataGenerator()->create_and_enrol($course, 'student', ['firstname' => 'Lena', 'lastname' => 'Müller']);
+        $student = $this->getDataGenerator()->create_and_enrol(
+            $course,
+            'student',
+            ['firstname' => 'Lena', 'lastname' => 'Müller']
+        );
         $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
         $this->setUser($teacher);
         $client = $this->echo_client();
@@ -448,5 +456,132 @@ final class router_test extends \advanced_testcase {
         $check = static fn(string $text) => guardrails\modes::check(guardrails\modes::SOCRATIC, $text, ['cell'])['ok'];
         $this->assertTrue($check('What does cellular mean?'));
         $this->assertFalse($check('Could it be a cell?'));
+    }
+
+    /**
+     * An answer is used again for a question with the same meaning, but only on the same page and with the same numbers.
+     */
+    public function test_similar_questions(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $client = new class implements client_interface {
+            /** @var string[] Questions seen. */
+            public array $asked = [];
+            /** @var string[] Texts that were embedded. */
+            public array $embedded = [];
+            #[\Override]
+            public function name(): string {
+                return 'mock';
+            }
+            #[\Override]
+            public function complete(request $request, string $model): response {
+                $this->asked[] = $request->question;
+                return new response('What does "' . $request->question . '" tell you?', 'mock', $model, 1, 1, 1);
+            }
+            #[\Override]
+            public function embed(array $texts): ?array {
+                array_push($this->embedded, ...$texts);
+                return array_map(static fn($text) => str_contains($text, 'median') ? [1.0, 0.0] : [0.0, 1.0], $texts);
+            }
+            #[\Override]
+            public function health(): array {
+                return ['ok' => true, 'message' => ''];
+            }
+        };
+        router::set_client_for_testing('mock', $client);
+        $page = 'The median is the value in the middle.';
+        $ask = static fn(string $question, string $page, string $mode = 'socratic_tutor') => router::run(
+            local\prompts::tutor($question, [$page], $mode, SYSCONTEXTID)
+        )['cached'];
+
+        $this->assertFalse($ask('How do I compute the median?', $page));
+        $this->assertTrue($ask('How can I calculate the median?', $page));
+        // Only the question is compared. The text of the page would make all questions about it look the same.
+        $this->assertSame(['how do i compute the median?', 'how can i calculate the median?'], $client->embedded);
+        $this->assertFalse($ask('What is a small sample?', $page));
+        $this->assertFalse($ask('How can I calculate the median?', 'Another page.'));
+        $this->assertFalse($ask('Is the median of 7 values the 4th?', $page));
+        $this->assertFalse($ask('Is the median of 9 values the 4th?', $page));
+        $this->assertFalse($ask('Is the median p<0.05?', $page));
+        $this->assertFalse($ask('Is the median p>0.05?', $page));
+
+        // Questions about figures differ in single words, so only the same question gets the same answer.
+        $count = count($client->embedded);
+        router::run(local\prompts::nl_query('Median of events last week', SYSCONTEXTID));
+        $this->assertFalse(router::run(local\prompts::nl_query('Median of events last month', SYSCONTEXTID))['cached']);
+        $this->assertCount($count, $client->embedded);
+    }
+
+    /**
+     * An answer that is of no use is not kept, so that the next attempt can work.
+     */
+    public function test_unusable_answers_are_not_kept(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator();
+        $course = $gen->create_course();
+        $page = $gen->create_module('page', ['course' => $course->id, 'content' => 'Text']);
+        $this->setUser($gen->create_and_enrol($course, 'editingteacher'));
+        set_config('tutorenabled', 1, 'local_aibridge');
+        $client = $this->echo_client();
+        router::set_client_for_testing('mock', $client);
+        $contextid = (int)\context_course::instance($course->id)->id;
+
+        // No question mark, no questions, no query: all three are refused.
+        $this->assertSame('rejected', external\ask_tutor::execute((int)$page->cmid, 'Tell me')['status']);
+        $jobid = external\generate_content::execute((int)$course->id, 'rubric', 0, 'Text', 'Is n<30 enough?')['jobid'];
+        local\jobs::run($jobid);
+        $this->assertStringContainsString('TOPIC: Is n<30 enough?', $client->prompts[1]);
+        $client->prefix = '{"metric":"weather"} ';
+        $this->assertNotEmpty(external\nl_query::execute($contextid, 'How is the weather?')['errors']);
+        $this->assertSame(0, $DB->count_records('local_aibridge_cache'));
+        $this->assertSame('required', $this->error_code(fn() => external\ask_tutor::execute((int)$page->cmid, ' ')));
+    }
+
+    /**
+     * A draft whose process was ended in the middle fails with a message and does not block further drafts.
+     */
+    public function test_interrupted_job(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator();
+        $course = $gen->create_course();
+        $this->setUser($gen->create_and_enrol($course, 'editingteacher'));
+        $jobid = external\generate_content::execute((int)$course->id, 'summary', 0, 'Text')['jobid'];
+        $DB->set_field('local_aibridge_jobs', 'status', 'running', ['id' => $jobid]);
+        local\jobs::run($jobid);
+        $job = external\get_job::execute($jobid);
+        $this->assertSame('failed', $job['status']);
+        $this->assertSame(get_string('errorinterrupted', 'local_aibridge'), $job['error']);
+    }
+
+    /**
+     * Requests through the AI subsystem of Moodle end after the time of the setting.
+     */
+    public function test_time_limit_of_core_ai(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('timeout', 40, 'local_aibridge');
+        $timeout = null;
+        $manager = $this->createStub(\core_ai\manager::class);
+        $manager->method('process_action')->willReturnCallback(function () use (&$timeout) {
+            $timeout = \core\di::get(\core\http_client::class)->getConfig('timeout');
+            throw new \RuntimeException('Connection refused');
+        });
+        \core\di::set(\core_ai\manager::class, $manager);
+        $before = \core\di::get(\core\http_client::class);
+        try {
+            (new client\core_ai_client())->complete(new request('summary', [['role' => 'user', 'content' => 'Text']]), '');
+            $this->fail('The request must fail.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame(40, $timeout);
+        }
+        // Drafts in the background may take longer than the answers of the tutor.
+        $request = new request('summary', [['role' => 'user', 'content' => 'Text']]);
+        $request->background = true;
+        $this->assertSame(300, $request->timeout());
+        set_config('timeout', 900, 'local_aibridge');
+        $this->assertSame(900, $request->timeout());
+        $this->assertSame($before, \core\di::get(\core\http_client::class));
     }
 }

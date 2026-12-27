@@ -123,11 +123,27 @@ body.local-aibridge-drawer-open {
     overflow: hidden;
 }
 
+/* On phones, the foot of the page ends in links: room to scroll them clear of the tutor button. */
+.local-aibridge-end {
+    flex: none;
+}
+
+@media (max-width: 575.98px) {
+    .local-aibridge-end {
+        height: 6rem;
+    }
+}
+
 /* Learner tutor. */
 .local-aibridge-tutor {
     position: fixed;
     right: 1.25rem;
-    bottom: 1.25rem;
+    /* Above the bar with the link to the next activity and above the help button of Boost. */
+    bottom: 7.5rem;
+    /* Below the drawers of Boost that lie over the page on phones (from 1020), above those beside the page (1015). */
+    z-index: 1018;
+}
+.local-aibridge-tutor:has(.local-aibridge-tutor-toggle[aria-expanded="true"]) {
     z-index: 1040;
 }
 .local-aibridge-tutor-panel {

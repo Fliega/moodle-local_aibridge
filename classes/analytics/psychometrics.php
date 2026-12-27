@@ -57,7 +57,7 @@ final class psychometrics {
             $usersql = " AND quiza.userid $insql";
             $params += $inparams;
         }
-        $sql = "SELECT qa.id, quiza.id AS attemptid, qa.slot, qa.questionid, qa.responsesummary, s.fraction
+        $sql = "SELECT qa.id, quiza.id AS attemptid, qa.slot, qa.questionid, qa.responsesummary, s.fraction, s.state
                   FROM {quiz_attempts} quiza
                   JOIN {question_attempts} qa ON qa.questionusageid = quiza.uniqueid
                   JOIN (SELECT questionattemptid, MAX(sequencenumber) AS maxseq
@@ -65,19 +65,28 @@ final class psychometrics {
                       GROUP BY questionattemptid) last ON last.questionattemptid = qa.id
                   JOIN {question_attempt_steps} s ON s.questionattemptid = qa.id AND s.sequencenumber = last.maxseq
                  WHERE quiza.quiz = :quiz AND quiza.state = 'finished' AND quiza.preview = 0 AND quiza.attempt = 1
-                       $usersql";
+                       AND qa.maxmark > 0 $usersql";
         $scores = [];
         $responses = [];
         $questions = [];
+        $used = [];
+        $ungraded = [];
         $rs = $DB->get_recordset_sql($sql, $params);
         foreach ($rs as $row) {
             $slot = (int)$row->slot;
             $scores[(int)$row->attemptid][$slot] = $row->fraction === null ? 0.0 : (float)$row->fraction;
             $responses[$slot][] = trim((string)$row->responsesummary);
             $questions[$slot] = (int)$row->questionid;
+            $used[$slot][(int)$row->questionid] = true;
+            if ($row->state === 'needsgrading') {
+                $ungraded[$slot] = true;
+            }
         }
         $rs->close();
-        return self::compute($scores, $responses, $questions);
+        // Questions that wait for manual grading would count as wrong for everybody, so they stay out until they are graded.
+        $questions = array_diff_key($questions, $ungraded);
+        $scores = array_map(static fn($row) => array_diff_key($row, $ungraded), $scores);
+        return self::compute($scores, $responses, $questions, array_map('count', $used)) + ['ungraded' => count($ungraded)];
     }
 
     /**
@@ -86,11 +95,12 @@ final class psychometrics {
      * @param array $scores attempt => slot => fraction (0 to 1).
      * @param array $responses slot => response summaries, for distractor analysis.
      * @param int[] $questions slot => question id.
+     * @param int[] $variants slot => number of different questions, more than one in random slots.
      * @return array{attempts: int, alpha: float|null, sem: float|null, mean: float|null, items: array} Items have
      *     slot, questionid, facility (0 to 1), discrimination (-1 to 1), distractorefficiency (0 to 1 or null),
      *     distractors, reasons and flag.
      */
-    public static function compute(array $scores, array $responses, array $questions): array {
+    public static function compute(array $scores, array $responses, array $questions, array $variants = []): array {
         $attempts = count($scores);
         $result = ['attempts' => $attempts, 'alpha' => null, 'sem' => null, 'mean' => null, 'items' => []];
         if ($attempts < 2) {
@@ -119,6 +129,10 @@ final class psychometrics {
             $up = array_sum(array_map(static fn($a) => $scores[$a][$slot], $upper)) / $groupsize;
             $down = array_sum(array_map(static fn($a) => $scores[$a][$slot], $lower)) / $groupsize;
             $question = $info[$questions[$slot]] ?? null;
+            if (($variants[$slot] ?? 1) > 1) {
+                // A random slot has no single list of options, and its name is not that of one question.
+                $question = (object)['name' => get_string('randomslot', 'local_aibridge', $variants[$slot]), 'qtype' => 'random'];
+            }
             $item = ['slot' => $slot, 'questionid' => $questions[$slot], 'name' => $question->name ?? '',
                 'qtype' => $question->qtype ?? '', 'facility' => round($facility, 3), 'discrimination' => round($up - $down, 2),
                 'distractorefficiency' => null, 'distractors' => [], 'reasons' => []];
@@ -225,20 +239,27 @@ final class psychometrics {
      * @return array{0: array, 1: float|null} Options and the share of working distractors.
      */
     private static function distractors(\stdClass $question, array $responses, int $attempts): array {
-        $normalise = static fn(string $t) => \core_text::strtolower(trim(preg_replace('/\s+/u', ' ', html_to_text($t, 0, false))));
+        $normalise = static fn(string $t) => \core_text::strtolower(trim(preg_replace('/\s+/u', ' ', $t)));
+        $option = static fn(\stdClass $answer) => $normalise(html_to_text((string)$answer->answer, 0, false));
+        $keys = array_map($option, $question->answers);
+        usort($keys, static fn($a, $b) => strlen($b) <=> strlen($a));
         $counts = [];
         foreach ($responses as $response) {
-            // Multi-answer questions summarise as "a; b".
-            foreach (explode('; ', $response) as $part) {
-                $key = $normalise($part);
-                $counts[$key] = ($counts[$key] ?? 0) + 1;
+            // Several chosen options are joined as "a; b". An option can contain "; " itself, so the longest go first.
+            // The answers are stored as plain text, in which "<" is no tag.
+            $rest = '; ' . $normalise($response) . '; ';
+            foreach (array_unique($keys) as $key) {
+                if ($key !== '' && str_contains($rest, '; ' . $key . '; ')) {
+                    $counts[$key] = ($counts[$key] ?? 0) + 1;
+                    $rest = str_replace('; ' . $key . '; ', '; ', $rest);
+                }
             }
         }
         $options = [];
         $wrong = 0;
         $working = 0;
         foreach ($question->answers as $answer) {
-            $share = ($counts[$normalise((string)$answer->answer)] ?? 0) / $attempts;
+            $share = ($counts[$option($answer)] ?? 0) / $attempts;
             $correct = (float)$answer->fraction > 0;
             $works = !$correct && $share >= self::DISTRACTOR_MIN;
             if (!$correct) {

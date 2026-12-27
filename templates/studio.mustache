@@ -24,7 +24,7 @@
         "courseid": 4, "sesskey": "abc", "actionurl": "https://example.com/local/aibridge/generate.php?id=4",
         "hassources": true, "sources": [{"cmid": 7, "name": "Kapitel 3: Gleichstromkreise", "type": "Page"}],
         "hasassignments": true, "assignments": [{"cmid": 9, "name": "Laborbericht 2"}],
-        "canimport": true, "provider": "Local model (OpenAI-compatible)"
+        "canimport": true, "provider": "Local model (OpenAI-compatible)", "saved": null
     }
 }}
 <div class="local-aibridge-studio" data-region="local-aibridge-studio" data-courseid="{{courseid}}">
@@ -86,28 +86,29 @@
                 <div class="card-body">
                     <h3 class="h5">{{#str}} step3, local_aibridge {{/str}}</h3>
                     <div data-region="status" aria-live="polite">
-                        <p class="text-body-secondary mb-0">{{#str}} draftwillappear, local_aibridge {{/str}}</p>
+                        {{^saved}}<p class="text-body-secondary mb-0">{{#str}} draftwillappear, local_aibridge {{/str}}</p>{{/saved}}
+                        {{#saved}}<div class="alert alert-danger" role="alert">{{error}}</div>{{/saved}}
                     </div>
-                    <form method="post" action="{{actionurl}}" data-region="save" hidden>
+                    <form method="post" action="{{actionurl}}" data-region="save"{{^saved}} hidden{{/saved}}>
                         <input type="hidden" name="sesskey" value="{{sesskey}}">
-                        <input type="hidden" name="jobid" value="">
+                        <input type="hidden" name="jobid" value="{{#saved}}{{jobid}}{{/saved}}">
                         <input type="hidden" name="action" value="import">
-                        <input type="hidden" name="format" value="xml">
+                        <input type="hidden" name="format" value="{{#saved}}{{format}}{{/saved}}{{^saved}}xml{{/saved}}">
                         <div data-region="preview" class="mb-3"></div>
                         <label class="form-label" for="aib-draft">{{#str}} draft, local_aibridge {{/str}}</label>
-                        <textarea class="form-control font-monospace small mb-2" id="aib-draft" name="text" rows="14"></textarea>
+                        <textarea class="form-control font-monospace small mb-2" id="aib-draft" name="text" rows="14">{{#saved}}{{text}}{{/saved}}</textarea>
                         <p class="small text-body-secondary">{{#str}} aireview, local_aibridge {{/str}}</p>
-                        <div data-region="rubrictarget" class="row g-2 mb-3" hidden>
+                        <div data-region="rubrictarget" class="row g-2 mb-3"{{^saved.isrubric}} hidden{{/saved.isrubric}}>
                             {{#hasassignments}}
                             <div class="col-md-6">
                                 <label class="form-label" for="aib-assign">{{#str}} assignment, local_aibridge {{/str}}</label>
                                 <select class="form-select" id="aib-assign" name="cmid">
-                                    {{#assignments}}<option value="{{cmid}}">{{name}}</option>{{/assignments}}
+                                    {{#assignments}}<option value="{{cmid}}"{{#selected}} selected{{/selected}}>{{name}}</option>{{/assignments}}
                                 </select>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label" for="aib-rubricname">{{#str}} rubricname, local_aibridge {{/str}}</label>
-                                <input type="text" class="form-control" id="aib-rubricname" name="name" maxlength="255">
+                                <input type="text" class="form-control" id="aib-rubricname" name="name" maxlength="255" value="{{#saved}}{{name}}{{/saved}}">
                             </div>
                             {{/hasassignments}}
                             {{^hasassignments}}
@@ -116,10 +117,10 @@
                         </div>
                         <div class="d-flex flex-wrap gap-2">
                             {{#canimport}}
-                            <button type="submit" class="btn btn-primary" data-action="import">{{#str}} importquestions, local_aibridge {{/str}}</button>
+                            <button type="submit" class="btn btn-primary" data-action="import"{{#saved.isrubric}} hidden{{/saved.isrubric}}>{{#str}} importquestions, local_aibridge {{/str}}</button>
                             {{/canimport}}
                             {{#hasassignments}}
-                            <button type="submit" class="btn btn-primary" data-action="rubric" hidden>{{#str}} saverubric, local_aibridge {{/str}}</button>
+                            <button type="submit" class="btn btn-primary" data-action="rubric"{{^saved.isrubric}} hidden{{/saved.isrubric}}>{{#str}} saverubric, local_aibridge {{/str}}</button>
                             {{/hasassignments}}
                             <button type="button" class="btn btn-outline-secondary" data-action="copy">{{#str}} copy, local_aibridge {{/str}}</button>
                         </div>

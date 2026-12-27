@@ -18,6 +18,7 @@ declare(strict_types=1);
 
 namespace local_aibridge\privacy;
 
+use local_aibridge\local\config;
 use local_aibridge\local\pseudonym;
 
 /**
@@ -73,7 +74,26 @@ final class erasure {
     }
 
     /**
+     * Whether pseudonyms have left Moodle, or may have.
+     *
+     * The dispatcher notes its first delivery to Kafka or an external store. Versions before 1.0.6 did not, so an address
+     * in the settings counts as well.
+     *
+     * @return bool
+     */
+    public static function stream_used(): bool {
+        foreach (['streamused', 'kafkabrokers', 'timescaledsn', 'clickhouseurl', 'mongouri'] as $name) {
+            if (config::str($name) !== '') {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Asks external stores and Kafka consumers to forget a user.
+     *
+     * The notice is also queued while the stream is off. It waits in the outbox and leaves when the stream is on again.
      *
      * @param int $userid
      * @return bool Whether a tombstone was queued.
@@ -81,7 +101,7 @@ final class erasure {
     public static function queue_tombstone(int $userid): bool {
         global $DB;
         $pseudonym = pseudonym::of($userid);
-        if (!\local_aibridge\local\config::bool('pulseenabled') || $pseudonym === '') {
+        if ($pseudonym === '' || !self::stream_used()) {
             return false;
         }
         $DB->insert_record('local_aibridge_outbox', (object)[

@@ -64,6 +64,9 @@ class ask_tutor extends external_api {
         if (!\local_aibridge\local\config::bool('tutorenabled')) {
             throw new \moodle_exception('errortutordisabled', 'local_aibridge');
         }
+        if (trim($params['question']) === '') {
+            throw new \moodle_exception('required');
+        }
         $mode = in_array(
             $params['mode'],
             [\local_aibridge\guardrails\modes::SOCRATIC, \local_aibridge\guardrails\modes::HINT],
@@ -75,6 +78,8 @@ class ask_tutor extends external_api {
         }
         $source = in_array($cm->modname, \local_aibridge\context\extractor::SUPPORTED, true) && $cm->modname !== 'forum'
             ? \local_aibridge\context\extractor::from_cm($cm) : '';
+        // The model can take a minute. Other pages of this person must not wait for it.
+        \core\session\manager::write_close();
         $call = \local_aibridge\client\router::run(
             \local_aibridge\local\prompts::tutor(
                 \core_text::substr(trim($params['question']), 0, 1000),

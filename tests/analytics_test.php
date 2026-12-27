@@ -19,6 +19,7 @@ declare(strict_types=1);
 namespace local_aibridge;
 
 use local_aibridge\analytics\anomaly_detector;
+use local_aibridge\analytics\engagement;
 use local_aibridge\analytics\nl_query_builder;
 use local_aibridge\analytics\psychometrics;
 use local_aibridge\privacy\k_anonymity;
@@ -32,6 +33,7 @@ use local_aibridge\privacy\k_anonymity;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_aibridge\analytics\psychometrics
  * @covers     \local_aibridge\analytics\anomaly_detector
+ * @covers     \local_aibridge\analytics\engagement
  * @covers     \local_aibridge\analytics\nl_query_builder
  */
 final class analytics_test extends \advanced_testcase {
@@ -162,5 +164,123 @@ final class analytics_test extends \advanced_testcase {
         }
         $this->assertLessThanOrEqual($reads[0], $reads[1]);
         $this->assertNull(nl_query_builder::validate(['metric' => ['events']])['spec']);
+        // Small models write "none" or null when a filter is not needed.
+        foreach (['none', '', null, 'all'] as $value) {
+            $spec = nl_query_builder::validate(['metric' => 'events', 'filters' => ['activitytype' => $value]])['spec'];
+            $this->assertSame([], $spec['filters']);
+        }
+        $this->assertNull(nl_query_builder::validate(['metric' => 'events', 'filters' => ['activitytype' => 'x']])['spec']);
+    }
+
+    /**
+     * Texts between questions and questions without a mark stay out; an option may contain the sign that joins options.
+     */
+    public function test_quiz_figures(): void {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/mod/quiz/locallib.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $gen = $this->getDataGenerator();
+        $questions = $gen->get_plugin_generator('core_question');
+        $course = $gen->create_course();
+        $quiz = $gen->create_module('quiz', ['course' => $course->id, 'questionsperpage' => 0, 'sumgrades' => 2]);
+        $category = $questions->create_question_category(['contextid' => \context_module::instance($quiz->cmid)->id]);
+        $texts = ['n<30; then a t-test', 'n<30; then a z-test', 'n>30'];
+        $choice = $questions->create_question('multichoice', 'one_of_four', ['category' => $category->id,
+            'answer' => array_map(static fn($text) => ['text' => s($text), 'format' => FORMAT_HTML], $texts),
+            'fraction' => ['1.0', '0.0', '0.0'], 'feedback' => array_fill(0, 3, ['text' => '', 'format' => FORMAT_HTML])]);
+        quiz_add_quiz_question($choice->id, $quiz);
+        foreach (['truefalse' => 'true', 'description' => null, 'essay' => 'plain'] as $type => $which) {
+            quiz_add_quiz_question($questions->create_question($type, $which, ['category' => $category->id])->id, $quiz);
+        }
+        for ($i = 0; $i < 6; $i++) {
+            $user = $gen->create_and_enrol($course, 'student');
+            $this->setUser($user);
+            $quizobj = \mod_quiz\quiz_settings::create((int)$quiz->id, (int)$user->id);
+            $usage = \question_engine::make_questions_usage_by_activity('mod_quiz', $quizobj->get_context());
+            $usage->set_preferred_behaviour('deferredfeedback');
+            $attempt = quiz_create_attempt($quizobj, 1, false, time(), false, $user->id);
+            quiz_start_new_attempt($quizobj, $usage, $attempt, 1, time());
+            quiz_attempt_save_started($quizobj, $usage, $attempt);
+            $attemptobj = \mod_quiz\quiz_attempt::create($attempt->id);
+            $attemptobj->process_submitted_actions(time(), false, [
+                1 => ['answer' => clean_param(s($texts[$i % 2]), PARAM_NOTAGS)],
+                2 => ['answer' => $i % 2 ? 0 : 1],
+                4 => ['answer' => 'Text', 'answerformat' => FORMAT_PLAIN],
+            ]);
+            $attemptobj = \mod_quiz\quiz_attempt::create($attempt->id);
+            if (method_exists($attemptobj, 'process_submit')) {
+                $attemptobj->process_submit(time(), false);
+                $attemptobj->process_grade_submission(time());
+            } else {
+                $attemptobj->process_finish(time(), false);
+            }
+        }
+        $this->setAdminUser();
+        $stats = psychometrics::quiz((int)$quiz->id);
+        $this->assertSame([1, 2], array_column($stats['items'], 'slot'));
+        $this->assertSame([0.5, 0.5], array_column($stats['items'], 'facility'));
+        $this->assertSame(1, $stats['ungraded']);
+        $this->assertSame(1.0, $stats['alpha']);
+        $options = array_column($stats['items'][0]['distractors'], null, 'text');
+        $this->assertSame([50.0, 50.0, 0.0], array_map(static fn($text) => $options[$text]['share'], $texts));
+        $this->assertSame([false, false, true], array_map(static fn($text) => $options[$text]['weak'], $texts));
+
+        // A random slot shows different questions, so there is no list of options to judge.
+        $item = psychometrics::compute([[1 => 1.0], [1 => 0.0]], [], [1 => (int)$choice->id], [1 => 3])['items'][0];
+        $this->assertSame([get_string('randomslot', 'local_aibridge', 3), null], [$item['name'], $item['distractorefficiency']]);
+    }
+
+    /**
+     * Only work the learner can see and really has not handed in counts as missed.
+     */
+    public function test_missed_deadlines(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $gen = $this->getDataGenerator();
+        $course = $gen->create_course();
+        $user = $gen->create_and_enrol($course, 'student');
+        $mate = $gen->create_and_enrol($course, 'student');
+        $group = $gen->create_group(['courseid' => $course->id]);
+        $gen->create_group_member(['groupid' => $group->id, 'userid' => $user->id]);
+        $gen->create_group_member(['groupid' => $group->id, 'userid' => $mate->id]);
+        $yesterday = time() - DAYSECS;
+        $make = static fn(string $name, array $more = []) => $gen->create_module('assign', $more + ['course' => $course->id,
+            'name' => $name, 'duedate' => $yesterday, 'assignsubmission_onlinetext_enabled' => 1]);
+        $make('Report A & B');
+        $make('Hidden', ['visible' => 0]);
+        $make('On paper', ['assignsubmission_onlinetext_enabled' => 0, 'assignsubmission_file_enabled' => 0]);
+        $extended = $make('Extended');
+        $DB->insert_record('assign_user_flags', ['assignment' => $extended->id, 'userid' => $user->id, 'locked' => 0, 'mailed' => 0,
+            'extensionduedate' => time() + DAYSECS, 'workflowstate' => '', 'allocatedmarker' => 0]);
+        $team = $make('Team work', ['teamsubmission' => 1]);
+        $DB->insert_record('assign_submission', ['assignment' => $team->id, 'userid' => 0, 'groupid' => $group->id,
+            'status' => 'submitted', 'timecreated' => time(), 'timemodified' => time(), 'attemptnumber' => 0, 'latest' => 1]);
+        $quiz = $gen->create_module('quiz', ['course' => $course->id, 'name' => 'Quiz', 'timeclose' => $yesterday]);
+        $this->assertEqualsCanonicalizing(
+            ['Report A & B', 'Quiz'],
+            engagement::missed_deadlines((int)$course->id, (int)$user->id)
+        );
+        $DB->insert_record('quiz_overrides', ['quiz' => $quiz->id, 'userid' => $user->id, 'timeclose' => time() + DAYSECS]);
+        $this->assertSame(['Report A & B'], engagement::missed_deadlines((int)$course->id, (int)$user->id));
+    }
+
+    /**
+     * A day has the same date in every time zone.
+     */
+    public function test_nl_days(): void {
+        $this->resetAfterTest();
+        $this->setTimezone('America/New_York');
+        set_config('mink', 1, 'local_aibridge');
+        $gen = $this->getDataGenerator();
+        $course = $gen->create_course();
+        $user = $gen->create_and_enrol($course, 'student');
+        $time = gmmktime(15, 0, 0, 3, 10, 2026);
+        $gen->get_plugin_generator('local_aibridge')->create_metric(['courseid' => $course->id, 'userid' => $user->id,
+            'hourstart' => $time]);
+        $spec = nl_query_builder::validate(['metric' => 'events', 'groupby' => 'day'])['spec'];
+        $rows = nl_query_builder::run($spec, [(int)$course->id], $time + DAYSECS)['rows'];
+        $this->assertSame(['10 March 2026'], array_map('trim', array_column($rows, 'label')));
     }
 }

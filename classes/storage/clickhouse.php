@@ -30,6 +30,9 @@ use local_aibridge\local\config;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class clickhouse implements driver {
+    /** @var int Seconds per request. The time limit of the AI backend can be much higher and would hold cron. */
+    private const TIMEOUT = 20;
+
     /**
      * Name.
      *
@@ -75,7 +78,7 @@ class clickhouse implements driver {
         $url = rtrim(config::str('clickhouseurl'), '/') . '/?query=' . rawurlencode($sql);
         $headers = ['X-ClickHouse-User' => config::str('clickhouseuser'), 'X-ClickHouse-Key' => config::str('clickhousepassword'),
             'Content-Type' => 'text/plain'];
-        $result = http::send('POST', $url, $headers, $body ?? '');
+        $result = http::send('POST', $url, $headers, $body ?? '', self::TIMEOUT);
         if ($result['status'] >= 300) {
             throw new \moodle_exception('errorstorage', 'local_aibridge', '', 'ClickHouse HTTP ' . $result['status'] . ': ' .
                 \core_text::substr(http::sanitise($result['body']), 0, 200));

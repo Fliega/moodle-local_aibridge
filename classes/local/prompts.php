@@ -97,8 +97,9 @@ final class prompts {
     public static function gift(string $source, int $count, string $topic, int $contextid): request {
         $user = "COUNT: {$count}\nTOPIC: {$topic}\n" . self::sources([$source]) . "\n\n" .
             "Write {$count} multiple-choice questions about the source in GIFT format, separated by a blank line:\n" .
-            "::Name::Question text {=right answer ~wrong one ~wrong two ~wrong three}\n" .
-            "Escape the characters ~ = # { } : with a backslash inside text. No other text.";
+            "::Capital of France::What is the capital of France? {=Paris ~Lyon ~Marseille ~Nice}\n" .
+            "The four options stand between { and }, the right one after = and each wrong one after ~. " .
+            "Only when one of the characters ~ = # { } : belongs to a text, write a backslash before it. No other text.";
         return new request('gift', [['role' => 'user', 'content' => $user]], request::TIER_LARGE, false, 2500, 0.3, $contextid);
     }
 
@@ -136,8 +137,8 @@ final class prompts {
      * @return request
      */
     public static function distractors(string $question, string $answer, array $weak, int $contextid): request {
-        $user = "QUESTION: " . trim(strip_tags($question)) . "\nANSWER: " . trim(strip_tags($answer)) .
-            "\nWEAK: " . implode(' | ', array_map(static fn($w) => trim(strip_tags($w)), $weak)) . "\n\n" .
+        $user = "QUESTION: " . plain::strip($question) . "\nANSWER: " . plain::strip($answer) .
+            "\nWEAK: " . implode(' | ', array_map(static fn($w) => plain::strip($w), $weak)) . "\n\n" .
             "The WEAK options are almost never chosen, so they do not measure anything. Propose one replacement for " .
             "each, based on a typical misconception. It must be wrong, but plausible to a student who has not " .
             'mastered the concept. Answer only with JSON: {"distractors":[{"replaces":"...","text":"...","rationale":"..."}]}';
@@ -212,7 +213,8 @@ final class prompts {
             400,
             0.3,
             $contextid,
-            $mode
+            $mode,
+            $question
         );
     }
 

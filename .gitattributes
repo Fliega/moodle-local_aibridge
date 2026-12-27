@@ -12,3 +12,5 @@ SECURITY.md export-ignore
 SUPPORT.md export-ignore
 docs/SHOWCASE_MOCKUPS.md export-ignore
 /docs/MOODLE_DIRECTORY.md export-ignore
+/docs/TEST_PLAN.md export-ignore
+/tests/fixtures/seed_pulse.php export-ignore

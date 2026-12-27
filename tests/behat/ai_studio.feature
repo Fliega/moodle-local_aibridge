@@ -27,6 +27,18 @@ Feature: AI studio drafts with the built-in mock backend
     Then I should see "Draft ready. Please review it before using it."
     And the page should meet accessibility standards
 
+  Scenario: A draft that cannot be imported comes back with the changes of the teacher
+    Given I am on the "BIO204" "Course" page logged in as "teacher1"
+    And I navigate to "AI studio" in current page administration
+    And I set the field "Text" to "The mitochondrion produces ATP for the cell. The ribosome builds proteins from amino acids."
+    And I press "Generate draft"
+    And I run all adhoc tasks
+    And I should see "Draft ready. Please review it before using it."
+    When I set the field "Draft" to "My own notes about n<30 & more"
+    And I press "Import into question bank"
+    Then I should see "No valid question was found in the text"
+    And the field "Draft" matches value "My own notes about n<30 & more"
+
   Scenario: A real model needs the acceptance of the AI usage policy
     Given the following config values are set as admin:
       | backend | openai | local_aibridge |

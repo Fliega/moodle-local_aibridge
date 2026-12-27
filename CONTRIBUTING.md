@@ -33,6 +33,8 @@ vendor/bin/phpunit --testsuite local_aibridge_testsuite
 php admin/tool/behat/cli/run.php --tags=@local_aibridge
 ```
 
+The [test plan](docs/TEST_PLAN.md) has the manual cases and a script for the test data.
+
 ## License
 
 Contributions are accepted under the GNU General Public License v3 or later, the license of this project.

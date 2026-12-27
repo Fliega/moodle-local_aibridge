@@ -18,6 +18,8 @@ declare(strict_types=1);
 
 namespace local_aibridge\parser;
 
+use local_aibridge\local\plain;
+
 /**
  * Reads replacement distractors proposed for a weak quiz option.
  *
@@ -41,12 +43,12 @@ final class distractor_parser {
     public static function parse(string $text, string $correct, array $existing = []): array {
         $data = json_repair::decode($text, $repaired);
         $list = $data['distractors'] ?? (is_array($data) && array_is_list($data) ? $data : []);
-        $taken = array_map(static fn($t) => \core_text::strtolower(trim(strip_tags((string)$t))), [$correct, ...$existing]);
+        $taken = array_map(static fn($t) => \core_text::strtolower(plain::strip((string)$t)), [$correct, ...$existing]);
         $out = [];
         $errors = [];
         foreach ((array)$list as $item) {
             $item = is_array($item) ? $item : ['text' => (string)$item];
-            $textvalue = trim(strip_tags(json_repair::text($item['text'] ?? $item['distractor'] ?? '')));
+            $textvalue = plain::strip(json_repair::text($item['text'] ?? $item['distractor'] ?? ''));
             $key = \core_text::strtolower($textvalue);
             if ($textvalue === '' || in_array($key, $taken, true)) {
                 $errors[] = $textvalue === '' ? get_string('problemdistractorempty', 'local_aibridge')

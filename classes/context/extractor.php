@@ -18,6 +18,8 @@ declare(strict_types=1);
 
 namespace local_aibridge\context;
 
+use local_aibridge\local\plain;
+
 /**
  * Turns course activities into plain source text for prompts.
  *
@@ -213,10 +215,20 @@ final class extractor {
         }
         return match (true) {
             $mime === 'application/pdf' => pdf_text::extract($file->get_content()),
-            str_starts_with($mime, 'text/html') => self::html_to_text($file->get_content()),
-            str_starts_with($mime, 'text/') => $file->get_content(),
+            str_starts_with($mime, 'text/html') => self::html_to_text(self::utf8($file->get_content())),
+            str_starts_with($mime, 'text/') => self::utf8($file->get_content()),
             default => throw new \moodle_exception('errorfiletype', 'local_aibridge', '', s($mime)),
         };
+    }
+
+    /**
+     * Text files of older programs are often not UTF-8, which no request to a model can carry.
+     *
+     * @param string $text
+     * @return string
+     */
+    private static function utf8(string $text): string {
+        return preg_match('//u', $text) ? $text : \core_text::convert($text, 'windows-1252', 'UTF-8');
     }
 
     /**
@@ -329,8 +341,8 @@ final class extractor {
         $rs = $DB->get_recordset_sql($sql, [$context->id]);
         foreach ($rs as $row) {
             $key = (int)$row->criterionid;
-            $lines[$key] ??= '- ' . trim(strip_tags((string)$row->description)) . ':';
-            $lines[$key] .= ' [' . (float)$row->score . '] ' . trim(strip_tags((string)$row->definition)) . ';';
+            $lines[$key] ??= '- ' . plain::strip((string)$row->description) . ':';
+            $lines[$key] .= ' [' . (float)$row->score . '] ' . plain::strip((string)$row->definition) . ';';
         }
         $rs->close();
         return implode("\n", $lines);

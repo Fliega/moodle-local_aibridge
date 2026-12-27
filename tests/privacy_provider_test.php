@@ -107,11 +107,61 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $joba = local\jobs::queue('nudge', ['alertid' => (int)$alerta], $context->id);
         $jobb = local\jobs::queue('nudge', ['alertid' => (int)$alertb], $context->id);
         $DB->delete_records('local_aibridge_outbox');
+        set_config('streamused', 1, 'local_aibridge');
 
         provider::delete_data_for_user(new approved_contextlist($a, 'local_aibridge', [$context->id]));
         $this->assertFalse($DB->record_exists('local_aibridge_jobs', ['id' => $joba]));
         $this->assertTrue($DB->record_exists('local_aibridge_jobs', ['id' => $jobb]));
         $tombstone = $DB->get_record('local_aibridge_outbox', ['priority' => 'tombstone'], '*', MUST_EXIST);
         $this->assertSame(local\pseudonym::of((int)$a->id), json_decode($tombstone->payload)->pseudonym);
+    }
+
+    /**
+     * What the registry names is in the export: results of drafts, the edited share and check-ins the person sent. The
+     * name of the learner is not.
+     */
+    public function test_export_of_a_teacher(): void {
+        global $DB;
+        [$course, $a, , $context] = $this->setup_data();
+        $DB->update_record('user', (object)['id' => $a->id, 'firstname' => 'Anna Lena', 'lastname' => "O'Neill"]);
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $alertid = (int)$DB->get_field('local_aibridge_alerts', 'id', ['userid' => $a->id]);
+        $text = "Dear anna, we have missed you. Annals of history are open, Ms O'Neill.";
+        $DB->update_record('local_aibridge_alerts', (object)['id' => $alertid, 'status' => 'sent', 'senderid' => $teacher->id,
+            'draft' => $text]);
+        $row = ['userid' => $teacher->id, 'contextid' => $context->id, 'status' => 'done', 'auditid' => 0, 'timecreated' => time(),
+            'timemodified' => time()];
+        $jobs = [
+            ['nudge', ['alertid' => $alertid], ['message' => $text]],
+            ['nudge', ['alertid' => 0], ['message' => 'Dear Somebody']],
+            ['summary', ['text' => 'Source'], ['summary' => 'p<0.05 & more']],
+        ];
+        foreach ($jobs as [$purpose, $request, $result]) {
+            $DB->insert_record('local_aibridge_jobs', (object)($row + ['purpose' => $purpose, 'request' => json_encode($request),
+                'result' => json_encode($result)]));
+        }
+        foreach ([0.25, null] as $ratio) {
+            $DB->insert_record('local_aibridge_audit', (object)['userid' => $teacher->id, 'contextid' => $context->id,
+                'purpose' => 'summary', 'provider' => 'mock', 'model' => 'm', 'prompthash' => 'x', 'editratio' => $ratio,
+                'timecreated' => time()]);
+        }
+
+        $contextids = provider::get_contexts_for_userid((int)$teacher->id)->get_contextids();
+        provider::export_user_data(new approved_contextlist($teacher, 'local_aibridge', $contextids));
+        $data = writer::with_context($context)->get_data([get_string('pluginname', 'local_aibridge')]);
+        $masked = 'Dear [learner], we have missed you. Annals of history are open, Ms [learner].';
+        $this->assertSame([['message' => $masked], null, ['summary' => 'p<0.05 & more']], array_column($data->aijobs, 'result'));
+        $this->assertSame([0.25, null], array_column($data->aicalls, 'editratio'));
+        $this->assertCount(1, $data->checkins);
+        $this->assertSame(['sent', $masked], [$data->checkins[0]['status'], $data->checkins[0]['message']]);
+        $this->assertObjectNotHasProperty('alerts', $data);
+        $this->assertDoesNotMatchRegularExpression("/Lena|Neill|Somebody/i", json_encode($data));
+
+        // The draft of an alert that was dismissed is about the learner and not from the person who dismissed it.
+        $DB->set_field('local_aibridge_alerts', 'status', 'dismissed', ['id' => $alertid]);
+        writer::reset();
+        provider::export_user_data(new approved_contextlist($teacher, 'local_aibridge', $contextids));
+        $data = writer::with_context($context)->get_data([get_string('pluginname', 'local_aibridge')]);
+        $this->assertSame(['dismissed', null], [$data->checkins[0]['status'], $data->checkins[0]['message']]);
     }
 }

@@ -243,7 +243,7 @@ final class moodle_xml_parser {
             return [null, get_string('problemnotext', 'local_aibridge')];
         }
         $q['name'] = trim($q['name']) !== '' ? \core_text::substr(trim($q['name']), 0, 255)
-            : \core_text::substr(trim(strip_tags($q['questiontext'])), 0, 60);
+            : \core_text::substr(\local_aibridge\local\plain::strip($q['questiontext']), 0, 60);
         $q['answers'] = array_values(array_filter($q['answers'], static fn($a) => trim($a['text']) !== ''));
         switch ($q['type']) {
             case 'multichoice':
@@ -326,13 +326,25 @@ final class moodle_xml_parser {
                 $xml .= "    <responseformat>editor</responseformat>\n    <responserequired>1</responserequired>\n";
             }
             foreach ($q['answers'] as $answer) {
+                // Short answers are plain text, the options of a choice are HTML.
+                $value = $q['type'] === 'multichoice' ? self::safe($answer['text']) : $answer['text'];
                 $xml .= '    <answer fraction="' . rtrim(rtrim(number_format($answer['fraction'], 5, '.', ''), '0'), '.') .
-                    '" format="html"><text>' . $cdata($answer['text']) . '</text><feedback format="html"><text>' .
-                    $cdata($answer['feedback']) . "</text></feedback></answer>\n";
+                    '" format="html"><text>' . $cdata($value) . '</text><feedback format="html"><text>' .
+                    $cdata(self::safe($answer['feedback'])) . "</text></feedback></answer>\n";
             }
             $xml .= "  </question>\n";
         }
         return $xml . '</quiz>';
+    }
+
+    /**
+     * HTML without scripts. The question bank shows texts uncleaned, and the source of a draft can be a forum of learners.
+     *
+     * @param string $text
+     * @return string
+     */
+    private static function safe(string $text): string {
+        return clean_text(\local_aibridge\local\plain::escape($text), FORMAT_HTML);
     }
 
     /**
@@ -345,6 +357,7 @@ final class moodle_xml_parser {
         if ($text === '') {
             return '';
         }
-        return $text === strip_tags($text) ? '<p>' . htmlspecialchars($text) . '</p>' : $text;
+        $html = self::safe($text);
+        return $text === \local_aibridge\local\plain::strip($text) ? '<p>' . $html . '</p>' : $html;
     }
 }

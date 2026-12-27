@@ -44,11 +44,14 @@ $data = ['tabs' => $tabs, 'is' . $view => true];
 
 if ($view === 'health') {
     $checks = [];
-    $add = static function (string $key, string $state, string $detail, string $section = '') use (&$checks) {
+    // Managers may see this page without the right to change the settings.
+    $canconfigure = has_capability('moodle/site:config', $context);
+    $add = static function (string $key, string $state, string $detail, string $section = '') use (&$checks, $canconfigure) {
         $checks[] = ['label' => get_string('health_' . $key, 'local_aibridge'), 'detail' => $detail,
             'ok' => $state === 'ok', 'warn' => $state === 'warn', 'off' => $state === 'off',
             'statelabel' => get_string('state_' . $state, 'local_aibridge'),
-            'fixurl' => $section ? (new moodle_url('/admin/settings.php', ['section' => $section]))->out(false) : ''];
+            'fixurl' => $section && $canconfigure
+                ? (new moodle_url('/admin/settings.php', ['section' => $section]))->out(false) : ''];
     };
     // AI backend.
     if (!config::bool('aienabled')) {
@@ -60,15 +63,22 @@ if ($view === 'health') {
     $add('scrubber', config::bool('scrubber') ? 'ok' : 'warn', config::bool('scrubber') ? ''
         : get_string('scrubberoff', 'local_aibridge'), 'local_aibridge_privacy');
     // Capture and delivery.
+    // Erasure notices that wait for the stream to be switched on again are no backlog.
+    $held = !config::bool('pulseenabled') || \local_aibridge\streaming\dispatcher::mode() === 'local'
+        ? $DB->count_records('local_aibridge_outbox', ['priority' => 'tombstone', 'status' => 'retry']) : 0;
     $counts = $DB->get_records_sql_menu("SELECT status, COUNT(1) FROM {local_aibridge_outbox} GROUP BY status");
-    $backlog = (int)($counts['pending'] ?? 0) + (int)($counts['retry'] ?? 0);
-    $oldest = (int)$DB->get_field_select('local_aibridge_outbox', 'MIN(timecreated)', "status IN ('pending', 'retry')");
+    $backlog = (int)($counts['pending'] ?? 0) + (int)($counts['retry'] ?? 0) - $held;
+    $oldest = (int)$DB->get_field_select(
+        'local_aibridge_outbox',
+        'MIN(timecreated)',
+        "status IN ('pending', 'retry')" . ($held ? " AND priority <> 'tombstone'" : '')
+    );
     $lag = $oldest ? time() - $oldest : 0;
     $add(
         'outbox',
         !config::bool('pulseenabled') ? 'off' : ($lag > 900 ? 'warn' : 'ok'),
         get_string('outboxdetail', 'local_aibridge', ['backlog' => $backlog, 'lag' => format_time($lag),
-        'dlq' => (int)($counts['dlq'] ?? 0)]),
+        'dlq' => (int)($counts['dlq'] ?? 0)]) . ($held ? ' ' . get_string('outboxheld', 'local_aibridge', $held) : ''),
         'local_aibridge_pulse'
     );
     if (!config::bool('kafkaenabled')) {
