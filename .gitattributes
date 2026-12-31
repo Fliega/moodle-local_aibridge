@@ -14,3 +14,4 @@ docs/SHOWCASE_MOCKUPS.md export-ignore
 /docs/MOODLE_DIRECTORY.md export-ignore
 /docs/TEST_PLAN.md export-ignore
 /tests/fixtures/seed_pulse.php export-ignore
+docs/images/ export-ignore
