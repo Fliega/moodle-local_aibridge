@@ -19,7 +19,7 @@ Two tools in one package, and you can use either without the other. AIBridge con
 - **AI studio**: drafts of quiz questions, rubrics and summaries from your own course pages and files
 - **You decide**: nothing gets into the question bank before a teacher has read and corrected it
 - **Tutor**: answers students with a question or a short hint, never in quizzes, and is off at first
-- **Your own model**: works with Ollama, vLLM and similar servers in your house, or with the AI provider set up in Moodle
+- **Your own model**: works with Ollama, vLLM and similar programs on your own servers, or with the AI provider set up in Moodle
 - **Names taken out**: names, email addresses and phone numbers are replaced before a text is sent to the model
 - **Course dashboard**: when learners work, and how active the course is
 - **Quiet learners**: who does much less than usual, with a message you can write from there
