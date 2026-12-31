@@ -1,5 +1,13 @@
-<!-- Copyright 2026 Fliega (https://github.com/Fliega). GNU GPL v3 or later. -->
+<!-- Copyright 2026 Fliega (http://fliega.com). GNU GPL v3 or later. -->
 # Changelog
+
+## 1.0.7 (2026-12-31)
+
+- Under an answer of the tutor stands the name of the model. It said "openai" for every server with this interface, also for a model of the institution.
+- Drafts of check-in messages: clearer instructions, so that small models write to the student and not about the message. Subject lines and
+  placeholders such as "[Your Name]" are removed.
+- Comparison of grades with and without a resource: the grade of a course counts against the maximum of the work that was marked. Everybody
+  looked weak while work was still ungraded.
 
 ## 1.0.6 (2026-12-26)
 

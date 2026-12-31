@@ -21,7 +21,7 @@
  * reports unavailability instead of falling back silently to a slow CPU path.
  *
  * @module     local_aibridge/webgpu_bridge
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

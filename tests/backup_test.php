@@ -28,7 +28,7 @@ require_once($CFG->dirroot . '/backup/util/includes/restore_includes.php');
  * Backup and restore of activity counts and alerts.
  *
  * @package    local_aibridge
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \backup_local_aibridge_plugin

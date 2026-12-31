@@ -28,13 +28,16 @@ use local_aibridge\privacy\k_anonymity;
  * Tests of the analytics calculations.
  *
  * @package    local_aibridge
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_aibridge\analytics\psychometrics
  * @covers     \local_aibridge\analytics\anomaly_detector
  * @covers     \local_aibridge\analytics\engagement
  * @covers     \local_aibridge\analytics\nl_query_builder
+ * @covers     \local_aibridge\analytics\resource_attribution
+ * @covers     \local_aibridge\client\router
+ * @covers     \local_aibridge\local\jobs
  */
 final class analytics_test extends \advanced_testcase {
     /**
@@ -282,5 +285,47 @@ final class analytics_test extends \advanced_testcase {
         $spec = nl_query_builder::validate(['metric' => 'events', 'groupby' => 'day'])['spec'];
         $rows = nl_query_builder::run($spec, [(int)$course->id], $time + DAYSECS)['rows'];
         $this->assertSame(['10 March 2026'], array_map('trim', array_column($rows, 'label')));
+    }
+
+    /**
+     * The grade of a course counts against the maximum of the work that was marked, as in the gradebook.
+     */
+    public function test_course_grades(): void {
+        global $CFG;
+        require_once($CFG->libdir . '/gradelib.php');
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $user = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        foreach ([15, null] as $mark) {
+            $item = new \grade_item($this->getDataGenerator()->create_grade_item([
+                'courseid' => $course->id,
+                'grademax' => 20,
+            ]), false);
+            if ($mark !== null) {
+                $item->update_final_grade($user->id, $mark);
+            }
+        }
+        grade_regrade_final_grades($course->id);
+        $grades = analytics\resource_attribution::course_grades((int)$course->id, [(int)$user->id]);
+        $this->assertEqualsWithDelta(0.75, $grades[$user->id], 0.001);
+    }
+
+    /**
+     * A drafted message loses the subject line and the placeholder for the name, and nothing else.
+     */
+    public function test_clean_message(): void {
+        $text = "Dear Mateo,\n\nis everything all right? Write to me [or come by].\n\nBest wishes";
+        $this->assertSame($text, local\jobs::clean_message("Subject: Checking in\n\n{$text}\n[Your Name]\n"));
+        $this->assertSame($text, local\jobs::clean_message('"' . $text . '"'));
+        $this->assertSame($text, local\jobs::clean_message($text));
+    }
+
+    /**
+     * People read the name of the model, not the name of the interface.
+     */
+    public function test_label(): void {
+        $this->assertSame('llama3.1:8b', client\router::label('openai', 'llama3.1:8b'));
+        $this->assertSame(get_string('backend_openai', 'local_aibridge'), client\router::label('openai', ''));
+        $this->assertSame(get_string('backend_core_ai', 'local_aibridge'), client\router::label('core_ai', 'x'));
     }
 }

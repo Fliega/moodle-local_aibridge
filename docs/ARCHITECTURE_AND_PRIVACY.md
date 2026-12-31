@@ -1,4 +1,4 @@
-<!-- Copyright 2026 Fliega (https://github.com/Fliega). GNU GPL v3 or later. -->
+<!-- Copyright 2026 Fliega (http://fliega.com). GNU GPL v3 or later. -->
 # Architecture and privacy
 
 This document describes how data moves through `local_aibridge`, what is stored where, and which protection measures apply. It is written for data protection officers, system administrators and developers.

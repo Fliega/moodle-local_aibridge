@@ -27,7 +27,7 @@ use local_aibridge\client\router;
  * The AI router: scrubbing, cache, fallback, audit and events.
  *
  * @package    local_aibridge
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_aibridge\client\router
@@ -491,7 +491,7 @@ final class router_test extends \advanced_testcase {
         router::set_client_for_testing('mock', $client);
         $page = 'The median is the value in the middle.';
         $ask = static fn(string $question, string $page, string $mode = 'socratic_tutor') => router::run(
-            local\prompts::tutor($question, [$page], $mode, SYSCONTEXTID)
+            local\prompts::tutor($question, [$page], $mode, (int)SYSCONTEXTID)
         )['cached'];
 
         $this->assertFalse($ask('How do I compute the median?', $page));
@@ -507,8 +507,8 @@ final class router_test extends \advanced_testcase {
 
         // Questions about figures differ in single words, so only the same question gets the same answer.
         $count = count($client->embedded);
-        router::run(local\prompts::nl_query('Median of events last week', SYSCONTEXTID));
-        $this->assertFalse(router::run(local\prompts::nl_query('Median of events last month', SYSCONTEXTID))['cached']);
+        router::run(local\prompts::nl_query('Median of events last week', (int)SYSCONTEXTID));
+        $this->assertFalse(router::run(local\prompts::nl_query('Median of events last month', (int)SYSCONTEXTID))['cached']);
         $this->assertCount($count, $client->embedded);
     }
 

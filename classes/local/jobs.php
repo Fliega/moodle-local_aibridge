@@ -31,7 +31,7 @@ use local_aibridge\parser\rubric_parser;
  * are stored as jobs and run by an ad hoc task; the page polls {@see \local_aibridge\external\get_job}.
  *
  * @package    local_aibridge
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -160,7 +160,7 @@ final class jobs {
                 break;
             case 'nudge':
                 $call = self::nudge($params, $context, $options);
-                $parsed = ['message' => trim($call['text'])];
+                $parsed = ['message' => self::clean_message($call['text'])];
                 break;
             default:
                 $call = router::run(prompts::summary($source, $context->id), $options);
@@ -279,9 +279,26 @@ final class jobs {
         // Somebody may have answered the alert while the model was writing.
         self::require_open((int)$alert->id);
         $DB->update_record('local_aibridge_alerts', (object)['id' => $alert->id, 'status' => 'drafted',
-            'draft' => trim($call['text']), 'auditid' => $call['auditid'], 'timemodified' => time()]);
+            'draft' => self::clean_message($call['text']), 'auditid' => $call['auditid'], 'timemodified' => time()]);
         \local_aibridge\event\nudge_drafted::fire($context->id, (int)$alert->id, [], (int)$alert->userid);
         return $call;
+    }
+
+    /**
+     * A drafted message without what small models add although they were asked not to: a subject line, a closing line
+     * with a placeholder for the name, quotation marks around everything.
+     *
+     * @param string $text
+     * @return string
+     */
+    public static function clean_message(string $text): string {
+        $text = trim(preg_replace('/^\s*(\*\*)?subject(\*\*)?\s*:.*\R/iu', '', trim($text)));
+        $text = trim(preg_replace('/^"(.*)"$/su', '$1', $text));
+        $lines = preg_split('/\R/u', $text);
+        while (count($lines) > 1 && preg_match('/^\s*(\[[^\]]*\][\s,.]*)*$/u', end($lines))) {
+            array_pop($lines);
+        }
+        return trim(implode("\n", $lines));
     }
 
     /**

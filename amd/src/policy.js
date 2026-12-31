@@ -17,7 +17,7 @@
  * AI requests that ask for the acceptance of the AI usage policy first, if it is missing.
  *
  * @module     local_aibridge/policy
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

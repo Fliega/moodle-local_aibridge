@@ -19,7 +19,7 @@
  * The spec is shown next to the answer, so the user sees exactly what was counted.
  *
  * @module     local_aibridge/nl_analytics
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
