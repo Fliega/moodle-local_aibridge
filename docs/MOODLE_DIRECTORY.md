@@ -10,7 +10,7 @@ AI tutor, AI question generator and learning analytics for Moodle 5.0 to 5.3. Wo
 
 ## Description
 
-`Local plugin` `local/aibridge`
+`Local plugin [local/aibridge]`
 
 Two tools in one package, and you can use either without the other. AIBridge connects Moodle to a language model you choose; CoursePulse shows what is going on in a course and needs no AI at all. No other plugin is required.
 
