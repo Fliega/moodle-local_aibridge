@@ -33,7 +33,7 @@ use local_aibridge\privacy\scrubber;
  * tokens put back, audit row and event. Nothing else in the plugin talks to a backend.
  *
  * @package    local_aibridge
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -87,6 +87,22 @@ final class router {
      */
     public static function model(string $tier): string {
         return $tier === request::TIER_LARGE ? config::str('largemodel') : config::str('fastmodel');
+    }
+
+    /**
+     * Who wrote an answer, for the people who read it: the model, or the name of the backend where no model is known.
+     *
+     * The name of the interface, "openai", would say that a model on a server of the institution came from that company.
+     *
+     * @param string $backend
+     * @param string $model
+     * @return string
+     */
+    public static function label(string $backend, string $model): string {
+        if ($backend === 'openai' && $model !== '') {
+            return $model;
+        }
+        return in_array($backend, self::BACKENDS, true) ? get_string('backend_' . $backend, 'local_aibridge') : $backend;
     }
 
     /**

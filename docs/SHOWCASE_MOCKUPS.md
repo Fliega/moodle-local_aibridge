@@ -1,4 +1,4 @@
-<!-- Copyright 2026 Fliega (https://github.com/Fliega). GNU GPL v3 or later. -->
+<!-- Copyright 2026 Fliega (http://fliega.com). GNU GPL v3 or later. -->
 # Showcase
 
 Three scenarios with what the screens show and what travels over the wire. All names and numbers are invented.

@@ -16,7 +16,7 @@
 /**
  * Module worker for local_aibridge/webgpu_bridge: loads the admin-hosted Transformers.js build and embeds text.
  *
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

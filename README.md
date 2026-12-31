@@ -89,19 +89,19 @@ The capture of events is on from the start; switch it off on page 3 if you only 
 ## Quality
 
 <details>
-<summary>71 unit tests, 92,910 events checked against the database, real local models. Not tried with paid AI services, Kafka or external stores.</summary>
+<summary>74 unit tests, 92,910 events checked against the database, real local models. Not tried with paid AI services, Kafka or external stores.</summary>
 
 <br>
 
-| What | How much (version 1.0.6) |
+| What | How much (version 1.0.7; the rows marked * were measured with 1.0.6) |
 |---|---|
-| Unit tests | 71 tests with 423 checks, Moodle 5.3, PostgreSQL and MariaDB |
-| Browser tests | 9 scenarios in Chrome on Moodle 5.3, with accessibility checks |
-| Size | one course with 300 learners and 92,910 events, figures compared with separate database counts |
-| Local models | qwen2.5 with 7 billion parameters for tutor, drafts and questions about figures; 32 billion for a summary |
-| Failures | model server stopped, hanging, answering with an error, empty, or with invalid or malicious text |
-| Deletion | accounts deleted while the external store was on or off, or CoursePulse was off, with a small server in place of ClickHouse |
-| Rights | every page as learner, tutor of one group, tutor without a group, teacher, manager and administrator |
+| Unit tests | 74 tests with 430 checks, Moodle 5.3, PostgreSQL and MariaDB |
+| Browser tests | 9 scenarios in Firefox on Moodle 5.3, with accessibility checks; in Chrome with version 1.0.6 |
+| Size * | one course with 300 learners and 92,910 events, figures compared with separate database counts |
+| Local models * | qwen2.5 with 7 billion parameters for tutor, drafts and questions about figures; 32 billion for a summary |
+| Failures * | model server stopped, hanging, answering with an error, empty, or with invalid or malicious text |
+| Deletion * | accounts deleted while the external store was on or off, or CoursePulse was off, with a small server in place of ClickHouse |
+| Rights * | every page as learner, tutor of one group, tutor without a group, teacher, manager and administrator |
 
 Not tested: paid AI services, Kafka, TimescaleDB, MongoDB, a running ClickHouse server, S3, browsers other than Chrome, and
 real phones. The figures do not replace a trial on your own site; the [test plan](docs/TEST_PLAN.md) has every case.

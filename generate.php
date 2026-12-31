@@ -18,7 +18,7 @@
  * AI studio: drafts quiz questions, rubrics and summaries from course material for teachers to review.
  *
  * @package    local_aibridge
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

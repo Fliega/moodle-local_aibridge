@@ -22,7 +22,7 @@ namespace local_aibridge\local;
  * Turns HTML into plain text without cutting comparisons: strip_tags() ends at the first "<", so that "p<0.05" became "p".
  *
  * @package    local_aibridge
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

@@ -29,7 +29,7 @@ use local_aibridge\guardrails\modes;
  * between <<<SOURCE and SOURCE>>>).
  *
  * @package    local_aibridge
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -164,8 +164,12 @@ final class prompts {
      */
     public static function nudge(string $learner, string $course, array $facts, int $contextid): request {
         $user = "STUDENT: {$learner}\nCOURSE: {$course}\nFACTS:\n- " . implode("\n- ", $facts) . "\n\n" .
-            "Write a short, warm check-in message from the teacher to the student, at most 90 words. Do not mention " .
-            "analytics, scores or monitoring. Offer help and one concrete next step. Address the student as {$learner}.";
+            "Write a short, warm check-in message from the teacher to the student, in 40 to 80 words. Begin with a greeting to " .
+            "{$learner}. Say in your own words that you have seen less of the student lately and, if the facts name a missed " .
+            "deadline, name that task. Ask whether everything is all right. Offer help and one concrete next step. " .
+            "Write in the first person, as one person to another. Do not mention numbers, analytics, scores or monitoring. " .
+            "Do not promise dates, rooms or extensions that are not in the facts. No subject line, no signature, no " .
+            "placeholders in brackets, no comments about the message.";
         return new request('nudge', [['role' => 'user', 'content' => $user]], request::TIER_FAST, false, 300, 0.6, $contextid);
     }
 

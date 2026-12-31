@@ -24,7 +24,7 @@ use local_aibridge\local\config;
  * JSON over HTTP for model servers and HTTP-based stores, through Moodle's HTTP client.
  *
  * @package    local_aibridge
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

@@ -26,7 +26,7 @@ namespace local_aibridge\client;
  * they accepted the AI policy; the router does, see {@see \local_aibridge\local\policy}.
  *
  * @package    local_aibridge
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

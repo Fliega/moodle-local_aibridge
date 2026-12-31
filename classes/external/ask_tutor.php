@@ -28,7 +28,7 @@ use core_external\external_value;
  * Lets a learner ask the course tutor, in Socratic or hint mode, grounded in an activity.
  *
  * @package    local_aibridge
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -98,7 +98,7 @@ class ask_tutor extends external_api {
         return ['answer' => $call['text'], 'status' => $call['status'], 'disclosure' => get_string(
             'aidisclosure',
             'local_aibridge',
-            s($call['provider'])
+            s(\local_aibridge\client\router::label($call['provider'], $call['model']))
         )];
     }
 

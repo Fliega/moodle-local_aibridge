@@ -97,6 +97,7 @@ No automatic test uses a network or a model.
 - [ ] TP-42 At 390 pixels, scroll to the end of the page. *Log out* is next to the button or above it and can be tapped.
 - [ ] TP-43 Open the tutor at 390 and 1366 pixels. The panel with the question lies above everything else on the page, also above the
   buttons of Study Notebook and Annotator.
+- [ ] TP-81 Ask with a local model. The line below the answer names the model, for example "qwen2.5:7b". *Automatic for the name: test_label*
 
 ## CoursePulse (teacher and tutor)
 
@@ -109,6 +110,8 @@ No automatic test uses a network or a model.
   deadline or work the group has handed in. Auto: `test_missed_deadlines`.
 - [ ] TP-50 Send twice at the same moment from two windows: one message, the other window says the alert is closed.
 - [ ] TP-51 Institutional analytics with a funnel `Statistics: <small course>, <large course>`: no bar is wider than the card.
+- [ ] TP-82 Have three drafts written by the smallest model in use. Each greets the student, offers help, and has no subject line, numbers or brackets.
+  *Automatic for the clean-up: test_clean_message*
 
 ## Failures
 

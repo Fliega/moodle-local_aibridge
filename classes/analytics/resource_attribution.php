@@ -28,7 +28,7 @@ use local_aibridge\local\config;
  * and groups smaller than k are not shown.
  *
  * @package    local_aibridge
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -88,6 +88,9 @@ final class resource_attribution {
     /**
      * Course grade share per learner.
      *
+     * A course total has a maximum of its own for each learner, because work that is not marked yet may be left out.
+     * A total with a formula has the maximum of the course.
+     *
      * @param int $courseid
      * @param int[] $learners
      * @return array<int, float>
@@ -95,11 +98,13 @@ final class resource_attribution {
     public static function course_grades(int $courseid, array $learners): array {
         global $DB;
         [$insql, $params] = $DB->get_in_or_equal($learners, SQL_PARAMS_NAMED);
-        $sql = "SELECT g.userid, (g.finalgrade - gi.grademin) / (gi.grademax - gi.grademin) AS share
+        $max = 'CASE WHEN gi.calculation IS NULL THEN g.rawgrademax ELSE gi.grademax END';
+        $min = 'CASE WHEN gi.calculation IS NULL THEN g.rawgrademin ELSE gi.grademin END';
+        $sql = "SELECT g.userid, (g.finalgrade - ($min)) / (($max) - ($min)) AS share
                   FROM {grade_items} gi
                   JOIN {grade_grades} g ON g.itemid = gi.id
                  WHERE gi.courseid = :courseid AND gi.itemtype = 'course' AND g.finalgrade IS NOT NULL
-                   AND gi.grademax > gi.grademin AND g.userid $insql";
+                   AND ($max) > ($min) AND g.userid $insql";
         $out = [];
         foreach ($DB->get_records_sql($sql, $params + ['courseid' => $courseid]) as $row) {
             $out[(int)$row->userid] = (float)$row->share;

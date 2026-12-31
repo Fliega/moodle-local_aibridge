@@ -26,7 +26,7 @@ namespace local_aibridge\context;
  * Scanned PDFs contain no text and give an empty result; the caller says so instead of sending noise.
  *
  * @package    local_aibridge
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

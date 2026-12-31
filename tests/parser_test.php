@@ -30,7 +30,7 @@ use local_aibridge\parser\rubric_parser;
  * Tests of the output repair parsers.
  *
  * @package    local_aibridge
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_aibridge\parser\json_repair

@@ -29,7 +29,7 @@ namespace local_aibridge\lakehouse;
  * Rows are buffered per row group and written to the stream, so memory stays bounded by the row group size.
  *
  * @package    local_aibridge
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

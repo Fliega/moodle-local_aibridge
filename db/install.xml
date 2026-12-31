@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="local/aibridge/db" VERSION="20261212" COMMENT="XMLDB file for local_aibridge. Copyright 2026 Fliega (https://github.com/Fliega), GNU GPL v3 or later."
+<XMLDB PATH="local/aibridge/db" VERSION="20261212" COMMENT="XMLDB file for local_aibridge. Copyright 2026 Fliega (http://fliega.com), GNU GPL v3 or later."
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd"
 >

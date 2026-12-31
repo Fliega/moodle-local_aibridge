@@ -29,7 +29,7 @@ use local_aibridge\parser\rubric_parser;
  * Rubrics are saved as drafts in the rubric editor, never as ready, so the teacher always confirms them.
  *
  * @package    local_aibridge
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

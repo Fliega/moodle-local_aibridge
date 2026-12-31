@@ -20,7 +20,7 @@
  * Supports Moodle 5.0 up to and including 5.3. From 5.1 the code lives under public/local/aibridge.
  *
  * @package    local_aibridge
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -30,8 +30,8 @@ declare(strict_types=1);
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_aibridge';
-$plugin->version   = 2026122601;
-$plugin->release   = '1.0.6';
+$plugin->version   = 2026123105;
+$plugin->release   = '1.0.7';
 $plugin->requires  = 2025041400;
 $plugin->supported = [500, 503];
 $plugin->maturity  = MATURITY_STABLE;

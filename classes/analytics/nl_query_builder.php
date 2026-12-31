@@ -29,7 +29,7 @@ use local_aibridge\privacy\k_anonymity;
  * the courses the user may see and to learners only. Results go through k-anonymity like every dashboard.
  *
  * @package    local_aibridge
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
