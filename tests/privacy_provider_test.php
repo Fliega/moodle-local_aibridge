@@ -83,6 +83,10 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $data = writer::with_context($context)->get_data([get_string('pluginname', 'local_aibridge')]);
         $this->assertCount(1, $data->activity);
         $this->assertCount(1, $data->alerts);
+        $alert = (array)$data->alerts[0];
+        $stored = $DB->get_record('local_aibridge_alerts', ['userid' => $a->id]);
+        $this->assertSame((float)$stored->baseline, $alert['usualevents']);
+        $this->assertSame((float)$stored->recent, $alert['recentevents']);
 
         provider::delete_data_for_users(new approved_userlist($context, 'local_aibridge', [$a->id]));
         $this->assertSame(0, $DB->count_records('local_aibridge_metrics', ['userid' => $a->id]));
@@ -163,5 +167,61 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         provider::export_user_data(new approved_contextlist($teacher, 'local_aibridge', $contextids));
         $data = writer::with_context($context)->get_data([get_string('pluginname', 'local_aibridge')]);
         $this->assertSame(['dismissed', null], [$data->checkins[0]['status'], $data->checkins[0]['message']]);
+    }
+
+    /**
+     * Every column is declared, except keys and technical ones. A new column has to be declared, or named here with a reason.
+     */
+    public function test_metadata_covers_all_columns(): void {
+        $technical = [
+            // State of the delivery of an event.
+            'local_aibridge_outbox' => ['priority', 'retries', 'lasterror', 'nextattempt'],
+            // Key and counter of a stored answer, and the name of the model.
+            'local_aibridge_cache' => ['hash', 'model', 'hits'],
+            // Number of the audit entry, which is declared itself.
+            'local_aibridge_alerts' => ['auditid'],
+            'local_aibridge_jobs' => ['auditid'],
+            // List of the files of the archive. The events in them are declared as an external location.
+            'local_aibridge_archives' => true,
+        ];
+        $declared = [];
+        foreach (provider::get_metadata(new \core_privacy\local\metadata\collection('local_aibridge'))->get_collection() as $item) {
+            $declared[$item->get_name()] = array_keys($item->get_privacy_fields());
+        }
+        $file = new \xmldb_file(dirname(__DIR__) . '/db/install.xml');
+        $this->assertTrue($file->loadXMLStructure());
+        $checked = 0;
+        foreach ($file->getStructure()->getTables() as $table) {
+            $name = $table->getName();
+            if (($technical[$name] ?? null) === true) {
+                continue;
+            }
+            $columns = array_map(static fn(\xmldb_field $field): string => $field->getName(), $table->getFields());
+            $left = array_diff($columns, $declared[$name] ?? [], $technical[$name] ?? [], ['id']);
+            $this->assertSame([], array_values($left), $name);
+            $checked++;
+        }
+        $this->assertSame(6, $checked);
+    }
+
+    /**
+     * Stored answers belong to nobody, but what was typed in a question can name a person. They go with the data of the course.
+     */
+    public function test_deletion_of_stored_answers(): void {
+        global $DB;
+        [$course, , , $context] = $this->setup_data();
+        $other = \context_course::instance($this->getDataGenerator()->create_course()->id);
+        $this->assertNotEquals($course->id, $other->instanceid);
+        foreach (['here' => $context, 'there' => $other] as $hash => $place) {
+            \local_aibridge\cache\semantic_cache::put($hash, (int)$place->id, 'tutor', 'm', 'Is Zoe right?', 'Yes', null);
+        }
+        $cache = \cache::make('local_aibridge', 'semantic');
+        $this->assertSame('Yes', $cache->get('here'));
+
+        provider::delete_data_for_all_users_in_context($context);
+
+        $this->assertSame(['there'], $DB->get_fieldset('local_aibridge_cache', 'hash', []));
+        $this->assertFalse($cache->get('here'));
+        $this->assertSame('Yes', $cache->get('there'));
     }
 }

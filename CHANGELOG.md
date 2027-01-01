@@ -1,6 +1,13 @@
 <!-- Copyright 2026 Fliega (http://fliega.com). GNU GPL v3 or later. -->
 # Changelog
 
+## 1.0.9 (2027-01-01)
+
+- The privacy page of Moodle did not say that questions to the model are kept for a while with their answers. It names this
+  store now, the archive, and every stored column that says something about a person.
+- Deleting the data of a course or an activity through the privacy tools also removes its kept questions and answers.
+- The export for a learner shows the usual and the recent activity behind an alert.
+
 ## 1.0.8 (2027-01-01)
 
 - The tutor and all drafts failed in courses where somebody has an ID number, or another replaced value, of digits only.

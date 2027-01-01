@@ -152,6 +152,9 @@ No automatic test uses a network or a model.
   times. Auto: `backup_test`.
 - [ ] TP-72 Export and delete the data of one learner. No row with their number is left; the disclosure log keeps the call without
   the person. Auto: `privacy_provider_test`.
+- [ ] TP-93 *Site administration > Users > Privacy and policies > Plugin privacy registry*: the plugin lists the kept questions and
+  answers and the archive. Ask the tutor in two courses, then delete the expired data of one course: its question is gone from
+  `local_aibridge_cache`, the other one stays. Auto: `privacy_provider_test`.
 - [ ] TP-73 Archive with 24,000 log rows of three days and *Remove archived rows*: three files, and only these rows are gone.
 - [ ] TP-74 Install 1.0.5, use tutor and drafts, update. The cache is empty, everything else is unchanged.
 - [ ] TP-75 Delete a course with activity figures. The hourly figures stay until their retention has ended (400 days

@@ -1,7 +1,6 @@
 # Contributing
 
-Bug reports, proposals and pull requests are welcome. Everyone taking part follows the
-[code of conduct](CODE_OF_CONDUCT.md).
+Bug reports, proposals and pull requests are welcome.
 
 ## Reporting problems and proposing changes
 

@@ -185,6 +185,19 @@ final class semantic_cache {
     }
 
     /**
+     * Forgets all answers of a context, for example when the data of a course has to be deleted.
+     *
+     * @param int $contextid
+     * @return void
+     */
+    public static function forget_context(int $contextid): void {
+        global $DB;
+        $hashes = $DB->get_fieldset_select('local_aibridge_cache', 'hash', 'contextid = ?', [$contextid]);
+        $DB->delete_records('local_aibridge_cache', ['contextid' => $contextid]);
+        \cache::make('local_aibridge', 'semantic')->delete_many($hashes);
+    }
+
+    /**
      * Stores an answer.
      *
      * @param string $hash
