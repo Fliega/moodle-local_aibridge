@@ -89,13 +89,13 @@ The capture of events is on from the start; switch it off on page 3 if you only 
 ## Quality
 
 <details>
-<summary>129 unit tests, 92,910 events checked against the database, real local models. Not tried with paid AI services, Kafka or external stores.</summary>
+<summary>131 unit tests, 92,910 events checked against the database, real local models. Not tried with paid AI services, Kafka or external stores.</summary>
 
 <br>
 
-| What | How much (version 1.0.8; the rows marked * were measured with 1.0.6) |
+| What | How much (version 1.0.9; the rows marked * were measured with 1.0.6) |
 |---|---|
-| Unit tests | 129 tests with 605 checks, Moodle 5.3, PostgreSQL and MariaDB |
+| Unit tests | 131 tests with 670 checks, Moodle 5.3, PostgreSQL and MariaDB |
 | Browser tests | 14 scenarios with 192 steps in Chrome on Moodle 5.3, with accessibility checks; in Firefox with version 1.0.7 |
 | JavaScript tests | 55 tests, also with a server that refuses, hangs or has ended the login |
 | Size * | one course with 300 learners and 92,910 events, figures compared with separate database counts |

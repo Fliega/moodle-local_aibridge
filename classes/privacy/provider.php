@@ -25,6 +25,7 @@ use core_privacy\local\request\contextlist;
 use core_privacy\local\request\transform;
 use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
+use local_aibridge\cache\semantic_cache;
 
 /**
  * Privacy provider.
@@ -44,38 +45,46 @@ class provider implements
     \core_privacy\local\request\core_userlist_provider,
     \core_privacy\local\request\plugin\provider {
     /**
+     * Columns that say something about a person, by table. The cache has no column with a person, but what somebody typed in a
+     * question can name one. Columns of the delivery and keys are left out.
+     *
+     * @var array<string, string[]>
+     */
+    private const FIELDS = [
+        'metrics' => [
+            'courseid', 'userid', 'cmid', 'activitytype', 'hourstart', 'dayofweek', 'hourofday', 'events', 'writes',
+        ],
+        'outbox' => [
+            'userid', 'relateduserid', 'eventname', 'component', 'crud', 'edulevel', 'contextid', 'courseid', 'cmid',
+            'objectid', 'payload', 'status', 'timecreated', 'timesent',
+        ],
+        'alerts' => [
+            'courseid', 'userid', 'tier', 'zscore', 'baseline', 'recent', 'status', 'draft', 'senderid',
+            'timecreated', 'timemodified',
+        ],
+        'jobs' => ['userid', 'contextid', 'purpose', 'request', 'result', 'status', 'error', 'timecreated', 'timemodified'],
+        'audit' => [
+            'userid', 'contextid', 'purpose', 'mode', 'provider', 'model', 'prompthash', 'cached', 'redactions',
+            'latencyms', 'tokensin', 'tokensout', 'status', 'editratio', 'timecreated', 'timesaved',
+        ],
+        'cache' => ['contextid', 'purpose', 'prompt', 'embedding', 'response', 'timecreated', 'timeused'],
+    ];
+
+    /**
      * Metadata.
      *
      * @param collection $collection
      * @return collection
      */
     public static function get_metadata(collection $collection): collection {
-        $collection->add_database_table(
-            'local_aibridge_metrics',
-            ['courseid' => 'privacy:metadata:metrics:courseid',
-            'userid' => 'privacy:metadata:metrics:userid', 'cmid' => 'privacy:metadata:metrics:cmid',
-            'hourstart' => 'privacy:metadata:metrics:hourstart', 'events' => 'privacy:metadata:metrics:events'],
-            'privacy:metadata:metrics'
-        );
-        $collection->add_database_table(
-            'local_aibridge_outbox',
-            ['userid' => 'privacy:metadata:outbox:userid',
-            'relateduserid' => 'privacy:metadata:outbox:relateduserid',
-            'eventname' => 'privacy:metadata:outbox:eventname', 'timecreated' => 'privacy:metadata:outbox:timecreated'],
-            'privacy:metadata:outbox'
-        );
-        $collection->add_database_table('local_aibridge_alerts', ['userid' => 'privacy:metadata:alerts:userid',
-            'zscore' => 'privacy:metadata:alerts:zscore', 'draft' => 'privacy:metadata:alerts:draft',
-            'senderid' => 'privacy:metadata:alerts:senderid'], 'privacy:metadata:alerts');
-        $collection->add_database_table('local_aibridge_jobs', ['userid' => 'privacy:metadata:jobs:userid',
-            'request' => 'privacy:metadata:jobs:request', 'result' => 'privacy:metadata:jobs:result'], 'privacy:metadata:jobs');
-        $collection->add_database_table(
-            'local_aibridge_audit',
-            ['userid' => 'privacy:metadata:audit:userid',
-            'purpose' => 'privacy:metadata:audit:purpose', 'editratio' => 'privacy:metadata:audit:editratio',
-            'timecreated' => 'privacy:metadata:audit:timecreated'],
-            'privacy:metadata:audit'
-        );
+        foreach (self::FIELDS as $table => $fields) {
+            $texts = array_map(static fn(string $field): string => "privacy:metadata:{$table}:{$field}", $fields);
+            $collection->add_database_table(
+                "local_aibridge_{$table}",
+                array_combine($fields, $texts),
+                "privacy:metadata:{$table}"
+            );
+        }
         $collection->add_external_location_link(
             'aibackend',
             ['prompt' => 'privacy:metadata:aibackend:prompt'],
@@ -83,6 +92,8 @@ class provider implements
         );
         $collection->add_external_location_link('analyticsstore', ['pseudonym' => 'privacy:metadata:analyticsstore:pseudonym',
             'events' => 'privacy:metadata:analyticsstore:events'], 'privacy:metadata:analyticsstore');
+        $collection->add_external_location_link('archive', ['pseudonym' => 'privacy:metadata:analyticsstore:pseudonym',
+            'events' => 'privacy:metadata:analyticsstore:events'], 'privacy:metadata:archive');
         return $collection;
     }
 
@@ -171,6 +182,7 @@ class provider implements
                 $alerts = $DB->get_records('local_aibridge_alerts', ['courseid' => $context->instanceid, 'userid' => $userid]);
                 $data['alerts'] = array_values(array_map(
                     static fn($a) => ['tier' => $a->tier, 'zscore' => (float)$a->zscore,
+                    'usualevents' => (float)$a->baseline, 'recentevents' => (float)$a->recent,
                     'status' => $a->status, 'message' => (string)$a->draft, 'time' => transform::datetime((int)$a->timecreated)],
                     $alerts
                 ));
@@ -276,6 +288,7 @@ class provider implements
         // Erasure notices belong to the system context, but have to reach the external stores.
         $DB->delete_records_select('local_aibridge_outbox', "contextid = ? AND priority <> 'tombstone'", [$context->id]);
         $DB->delete_records('local_aibridge_jobs', ['contextid' => $context->id]);
+        semantic_cache::forget_context((int)$context->id);
         $DB->set_field('local_aibridge_audit', 'userid', 0, ['contextid' => $context->id]);
     }
 
