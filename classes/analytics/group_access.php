@@ -46,7 +46,8 @@ final class group_access {
         ) {
             return null;
         }
-        $groups = array_map('intval', array_values(groups_get_user_groups($courseid, $userid)[0] ?? []));
+        // Groups without participation only carry messages. They separate nobody, so they give no access either.
+        $groups = array_map('intval', array_keys(groups_get_all_groups($courseid, $userid, 0, 'g.id', false, true)));
         sort($groups);
         return $groups;
     }

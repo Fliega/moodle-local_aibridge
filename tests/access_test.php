@@ -360,4 +360,81 @@ final class access_test extends \advanced_testcase {
             $this->widget($setup->course, 'heatmap')['cells']
         )));
     }
+
+    /**
+     * A group for messages separates nobody: it opens neither figures nor alerts of the people in it.
+     */
+    public function test_message_groups_give_no_access(): void {
+        $setup = $this->separate_groups();
+        $gen = $this->getDataGenerator();
+        $lunch = $gen->create_group(['courseid' => $setup->course->id, 'name' => 'Lunch table', 'participation' => 0]);
+        foreach ([$setup->tutor, $setup->learners['B']] as $person) {
+            $gen->create_group_member(['groupid' => $lunch->id, 'userid' => $person->id]);
+        }
+        $this->setUser($setup->tutor);
+        $alerts = $this->widget($setup->course, 'alerts')['items'];
+        $this->assertSame([(int)$setup->alerts['A']->id], array_column($alerts, 'id'));
+        $this->assertSame(3, $this->widget($setup->course, 'summary')['learners']);
+        foreach (
+            [
+                fn() => $this->widget($setup->course, 'summary', (int)$lunch->id),
+                fn() => send_nudge::execute((int)$setup->alerts['B']->id, 'dismiss'),
+                fn() => draft_nudge::execute((int)$setup->alerts['B']->id),
+            ] as $call
+        ) {
+            try {
+                $call();
+                $this->fail('A person of another group was reached.');
+            } catch (\required_capability_exception $e) {
+                $this->assertSame('nopermissions', $e->errorcode);
+            }
+        }
+    }
+
+    /**
+     * Two teachers press Send at the same moment: the learner gets one message.
+     */
+    public function test_one_message_for_an_alert(): void {
+        global $CFG, $DB;
+        require_once(__DIR__ . '/fixtures/busy_lock_factory.php');
+        $setup = $this->separate_groups();
+        $this->preventResetByRollback();
+        $this->setUser($setup->lead);
+        $alertid = (int)$setup->alerts['A']->id;
+        $sink = $this->redirectMessages();
+        $CFG->lock_factory = busy_lock_factory::class;
+        busy_lock_factory::$other = fn() => send_nudge::execute($alertid, 'send', 'First, p<0.05 & more');
+        try {
+            send_nudge::execute($alertid, 'send', 'Second');
+            $this->fail('The alert was closed in the meantime.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('erroralertclosed', $e->errorcode);
+        }
+        $this->assertSame(['First, p<0.05 & more'], array_column($sink->get_messages(), 'fullmessage'));
+        $this->assertSame('sent', $DB->get_field('local_aibridge_alerts', 'status', ['id' => $alertid]));
+    }
+
+    /**
+     * A limit below two learners would show the figures of one person.
+     *
+     * @param int $limit
+     * @testWith [0]
+     *           [1]
+     *           [-3]
+     */
+    public function test_no_figures_of_one_person(int $limit): void {
+        $setup = $this->separate_groups();
+        set_config('mink', $limit, 'local_aibridge');
+        $gen = $this->getDataGenerator();
+        $solo = $gen->create_group(['courseid' => $setup->course->id, 'name' => 'Repeaters']);
+        $gen->create_group_member(['groupid' => $solo->id, 'userid' => $setup->learners['A']->id]);
+        $this->setUser($setup->lead);
+        $summary = $this->widget($setup->course, 'summary', (int)$solo->id);
+        $this->assertSame([1, null, null, null], [$summary['learners'], $summary['active'], $summary['events'],
+            $summary['writes']]);
+        $heatmap = $this->widget($setup->course, 'heatmap', (int)$solo->id);
+        $this->assertSame([1, 0], [$heatmap['suppressed'], $heatmap['max']]);
+        $rows = json_decode(nl_query::execute($setup->context->id, 'How many events?')['rows'], true);
+        $this->assertEquals([24], array_column($rows, 'value'));
+    }
 }

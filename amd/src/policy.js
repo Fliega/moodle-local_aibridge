@@ -25,12 +25,14 @@
 import Config from 'core/config';
 import ModalEvents from 'core/modal_events';
 import ModalSaveCancel from 'core/modal_save_cancel';
-import Notification from 'core/notification';
 import Pending from 'core/pending';
 import {getStrings} from 'core/str';
 import {add as addToast} from 'core/toast';
 import {setPolicyStatus} from 'core_ai/repository';
-import {call} from 'local_aibridge/util';
+import {call, tell} from 'local_aibridge/request';
+
+/** @type {number} Longest wait for an answer in milliseconds. The server gives up a model earlier, and may then try another one. */
+const LIMIT = 300000;
 
 /**
  * Shows the policy of the site.
@@ -79,7 +81,7 @@ const busy = async(work) => {
  */
 export const callAi = async(methodname, args) => {
     try {
-        return await busy(() => call(methodname, args));
+        return await busy(() => call(methodname, args, LIMIT));
     } catch (err) {
         if (err.errorcode !== 'errorpolicy' || !await ask()) {
             throw err;
@@ -87,7 +89,7 @@ export const callAi = async(methodname, args) => {
     }
     return busy(async() => {
         await setPolicyStatus(Config.contextid);
-        return call(methodname, args);
+        return call(methodname, args, LIMIT);
     });
 };
 
@@ -101,5 +103,5 @@ export const showError = (err) => {
         addToast(err.message, {type: 'warning', autohide: false, closeButton: true});
         return;
     }
-    Notification.exception(err);
+    tell(err);
 };

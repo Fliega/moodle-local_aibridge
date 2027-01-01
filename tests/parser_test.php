@@ -161,6 +161,12 @@ final class parser_test extends \advanced_testcase {
         $result = distractor_parser::parse('{"distractors":[{"text":["8"]},{"text":"9","rationale":{"a":1}}]}', '4');
         $this->assertSame(['9'], array_column($result['distractors'], 'text'));
         $this->assertSame('', $result['distractors'][0]['rationale']);
+        $json = '{"questions":[{"name":["x"],"question":"What is n?","options":["A number",["b"],{"text":"A name",' .
+            '"feedback":{}}],"correct":" A number "},{"question":{"text":"What?"},"options":["a","b"],"correct":0},"and so on"]}';
+        $result = moodle_xml_parser::parse($json);
+        $this->assertSame(['What is n?'], array_column($result['questions'], 'questiontext'));
+        $this->assertSame(['A number', 'A name'], array_column($result['questions'][0]['answers'], 'text'));
+        $this->assertCount(2, $result['errors']);
     }
 
     /**

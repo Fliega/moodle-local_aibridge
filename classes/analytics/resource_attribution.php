@@ -18,7 +18,7 @@ declare(strict_types=1);
 
 namespace local_aibridge\analytics;
 
-use local_aibridge\local\config;
+use local_aibridge\privacy\k_anonymity;
 
 /**
  * Which resources go together with better results.
@@ -45,7 +45,7 @@ final class resource_attribution {
     public static function build(int $courseid, int $from, int $to, ?array $userids = null): array {
         global $DB;
         $learners = $userids ?? engagement::learners($courseid);
-        $k = config::int('mink');
+        $k = k_anonymity::minimum();
         if (count($learners) < 2 * $k) {
             return [];
         }

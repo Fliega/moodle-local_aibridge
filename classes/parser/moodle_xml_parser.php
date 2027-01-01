@@ -213,18 +213,19 @@ final class moodle_xml_parser {
     public static function from_json(array $raw): array {
         $answers = [];
         $correct = $raw['correct'] ?? $raw['answer'] ?? null;
+        $correct = is_string($correct) ? trim($correct) : $correct;
         foreach ((array)($raw['options'] ?? $raw['answers'] ?? $raw['choices'] ?? []) as $key => $option) {
-            $text = is_array($option) ? (string)($option['text'] ?? '') : (string)$option;
+            $text = json_repair::text(is_array($option) ? $option['text'] ?? '' : $option);
             $fraction = is_array($option) && isset($option['fraction']) ? (float)$option['fraction']
                 : ((is_array($option) && !empty($option['correct'])) || $text === $correct || $key === $correct ? 100.0 : 0.0);
-            $feedback = is_array($option) ? (string)($option['feedback'] ?? '') : '';
+            $feedback = is_array($option) ? json_repair::text($option['feedback'] ?? '') : '';
             $answers[] = ['text' => $text, 'fraction' => $fraction, 'feedback' => $feedback];
         }
         return [
-            'type' => strtolower((string)($raw['type'] ?? 'multichoice')),
-            'name' => (string)($raw['name'] ?? ''),
-            'questiontext' => (string)($raw['question'] ?? $raw['questiontext'] ?? $raw['stem'] ?? ''),
-            'generalfeedback' => (string)($raw['feedback'] ?? $raw['explanation'] ?? ''),
+            'type' => strtolower(json_repair::text($raw['type'] ?? 'multichoice')),
+            'name' => json_repair::text($raw['name'] ?? ''),
+            'questiontext' => json_repair::text($raw['question'] ?? $raw['questiontext'] ?? $raw['stem'] ?? ''),
+            'generalfeedback' => json_repair::text($raw['feedback'] ?? $raw['explanation'] ?? ''),
             'single' => !isset($raw['single']) || (bool)$raw['single'],
             'answers' => $answers,
         ];

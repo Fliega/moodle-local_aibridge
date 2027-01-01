@@ -584,4 +584,34 @@ final class router_test extends \advanced_testcase {
         $this->assertSame(900, $request->timeout());
         $this->assertSame($before, \core\di::get(\core\http_client::class));
     }
+
+    /**
+     * Two requests of one person at the same moment count both.
+     */
+    public function test_rate_limit_of_simultaneous_requests(): void {
+        global $CFG;
+        require_once(__DIR__ . '/fixtures/busy_lock_factory.php');
+        $this->resetAfterTest();
+        set_config('ratelimit', 1, 'local_aibridge');
+        $CFG->lock_factory = busy_lock_factory::class;
+        $userid = (int)$this->getDataGenerator()->create_user()->id;
+        busy_lock_factory::$other = fn() => router::check_rate($userid);
+        $this->assertSame('errorratelimit', $this->error_code(fn() => router::check_rate($userid)));
+        // Somebody else still has all of their requests.
+        $this->assertSame('', $this->error_code(fn() => router::check_rate($userid + 1)));
+    }
+
+    /**
+     * No limit with 0, and none with a negative number that was typed by mistake.
+     */
+    public function test_no_rate_limit(): void {
+        $this->resetAfterTest();
+        foreach ([0, -5] as $limit) {
+            set_config('ratelimit', $limit, 'local_aibridge');
+            for ($i = 0; $i < 40; $i++) {
+                router::check_rate(7);
+            }
+            $this->assertFalse(\cache::make('local_aibridge', 'ratelimit')->get('7_' . intdiv(time(), HOURSECS)));
+        }
+    }
 }

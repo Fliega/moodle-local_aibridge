@@ -18,7 +18,6 @@ declare(strict_types=1);
 
 namespace local_aibridge\analytics;
 
-use local_aibridge\local\config;
 use local_aibridge\privacy\k_anonymity;
 
 /**
@@ -205,7 +204,7 @@ final class nl_query_builder {
                   FROM {local_aibridge_metrics} m
                  WHERE $where
               {$grouping}";
-        $k = config::int('mink');
+        $k = k_anonymity::minimum();
         $out = [];
         foreach ($DB->get_records_sql($sql, $params) as $row) {
             $value = (int)$row->learners < $k ? null : k_anonymity::noise((float)$row->value);

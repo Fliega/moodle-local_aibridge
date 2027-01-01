@@ -52,8 +52,9 @@ if (!\local_aibridge\local\config::bool('pulseenabled')) {
 
 $groups = [];
 if (groups_get_course_groupmode($course) != NOGROUPS) {
-    $all = has_capability('moodle/site:accessallgroups', $context) ? groups_get_all_groups($course->id)
-        : groups_get_all_groups($course->id, $USER->id);
+    // Groups without participation only carry messages, and their members may be hidden.
+    $member = has_capability('moodle/site:accessallgroups', $context) ? 0 : (int)$USER->id;
+    $all = groups_get_all_groups($course->id, $member, 0, 'g.*', false, true);
     foreach ($all as $group) {
         $groups[] = ['id' => (int)$group->id, 'name' => format_string($group->name, true, ['context' => $context,
             'escape' => false])];
@@ -77,7 +78,7 @@ $data = [
     'cansend' => $cansend,
     'canai' => $canai,
     'cangenerate' => $cangenerate,
-    'mink' => \local_aibridge\local\config::int('mink'),
+    'mink' => \local_aibridge\privacy\k_anonymity::minimum(),
     'days' => array_map(
         static fn($d) => ['label' => get_string($d, 'calendar')],
         ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']

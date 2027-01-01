@@ -239,8 +239,11 @@ final class extractor {
      * @return string
      */
     private static function forum(\cm_info $cm, \context_module $context): string {
-        global $DB, $USER;
-        $forum = $DB->get_record('forum', ['id' => $cm->instance], 'id, intro, introformat', MUST_EXIST);
+        global $CFG, $DB, $USER;
+        $forum = $DB->get_record('forum', ['id' => $cm->instance], 'id, type, intro, introformat', MUST_EXIST);
+        if (!has_capability('mod/forum:viewdiscussion', $context)) {
+            return self::intro($forum, $context);
+        }
         $params = ['forum' => $cm->instance, 'me' => $USER->id, 'now1' => time(), 'now2' => time()];
         $where = 'd.forum = :forum AND (p.privatereplyto = 0 OR p.privatereplyto = :me OR p.userid = :me2)';
         $params['me2'] = $USER->id;
@@ -251,9 +254,17 @@ final class extractor {
             $where = str_replace('(p.privatereplyto = 0 OR p.privatereplyto = :me OR p.userid = :me2)', '1 = 1', $where);
             unset($params['me'], $params['me2']);
         }
+        // Question and answer forums show the answers of others only to people who have answered some time ago.
+        if ($forum->type === 'qanda' && !has_capability('mod/forum:viewqandawithoutposting', $context)) {
+            $where .= ' AND (p.parent = 0 OR p.userid = :me3 OR d.userid = :me4 OR EXISTS (
+                            SELECT 1 FROM {forum_posts} own
+                             WHERE own.discussion = d.id AND own.userid = :me5 AND own.created <= :answered))';
+            $params += ['me3' => $USER->id, 'me4' => $USER->id, 'me5' => $USER->id,
+                'answered' => time() - (int)$CFG->maxeditingtime];
+        }
         // Separate groups: only the discussions of the user's groups and those for all participants.
         if (groups_get_activity_groupmode($cm) == SEPARATEGROUPS && !has_capability('moodle/site:accessallgroups', $context)) {
-            $groups = array_keys(groups_get_all_groups($cm->course, $USER->id, $cm->groupingid));
+            $groups = array_keys(groups_get_all_groups($cm->course, $USER->id, $cm->groupingid, 'g.id', false, true));
             [$insql, $inparams] = $DB->get_in_or_equal(array_merge([-1], $groups), SQL_PARAMS_NAMED, 'grp');
             $where .= " AND d.groupid $insql";
             $params += $inparams;

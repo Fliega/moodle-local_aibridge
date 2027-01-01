@@ -23,10 +23,13 @@
  */
 
 import {getString} from 'core/str';
-import {call} from 'local_aibridge/util';
+import {call, isLost} from 'local_aibridge/request';
 
 /** @type {number} Polling interval in milliseconds. */
 const INTERVAL = 2000;
+
+/** @type {number} Longest wait for the state of a job, in milliseconds. */
+const LIMIT = 20000;
 
 /** @type {number} Give up after this many milliseconds. Small CPU servers can need minutes. */
 const TIMEOUT = 600000;
@@ -46,7 +49,7 @@ export const wait = (jobid, onstatus) => new Promise((resolve, reject) => {
     let failures = 0;
     const stop = (key) => getString(key, 'local_aibridge').then((text) => reject(new Error(text))).catch(reject);
     const poll = () => {
-        call('local_aibridge_get_job', {jobid}).then((job) => {
+        call('local_aibridge_get_job', {jobid}, LIMIT).then((job) => {
             failures = 0;
             if (job.status === 'done') {
                 resolve(JSON.parse(job.result || '{}'));
@@ -70,9 +73,8 @@ export const wait = (jobid, onstatus) => new Promise((resolve, reject) => {
             setTimeout(poll, INTERVAL);
             return;
         }).catch((error) => {
-            // Moodle answers with an error code. Without one, the server was not reached.
             failures++;
-            if (error?.errorcode || failures >= MAX_FAILURES) {
+            if (!isLost(error) || failures >= MAX_FAILURES) {
                 reject(error);
                 return;
             }

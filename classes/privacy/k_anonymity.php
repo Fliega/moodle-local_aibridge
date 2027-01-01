@@ -34,6 +34,15 @@ use local_aibridge\local\config;
  */
 final class k_anonymity {
     /**
+     * Number of learners a figure needs. With one learner it would describe a person, so a setting below 2 counts as 2.
+     *
+     * @return int
+     */
+    public static function minimum(): int {
+        return max(2, config::int('mink'));
+    }
+
+    /**
      * Suppresses rows describing fewer than k learners.
      *
      * @param array $rows Arrays or objects.
@@ -43,7 +52,7 @@ final class k_anonymity {
      * @return array{rows: array, suppressed: int}
      */
     public static function suppress(array $rows, string $learnerfield, array $valuefields, ?int $k = null): array {
-        $k = max(2, $k ?? config::int('mink'));
+        $k = $k === null ? self::minimum() : max(2, $k);
         $suppressed = 0;
         foreach ($rows as $i => $row) {
             $isobject = is_object($row);

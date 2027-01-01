@@ -47,7 +47,7 @@ class send_nudge extends external_api {
     }
 
     /**
-     * Sends or dismisses.
+     * Sends or dismisses. Two teachers who act on an alert at the same moment send one message.
      *
      * @param int $alertid
      * @param string $action
@@ -55,8 +55,26 @@ class send_nudge extends external_api {
      * @return array
      */
     public static function execute(int $alertid, string $action, string $message = ''): array {
-        global $DB, $USER;
         $params = self::validate_parameters(self::execute_parameters(), compact('alertid', 'action', 'message'));
+        $lock = \core\lock\lock_config::get_lock_factory('local_aibridge')->get_lock('alert' . $params['alertid'], 10);
+        if (!$lock) {
+            throw new \moodle_exception('locktimeout');
+        }
+        try {
+            return self::act($params);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * Checks the access and the state of the alert, then sends or dismisses.
+     *
+     * @param array $params Validated parameters.
+     * @return array
+     */
+    private static function act(array $params): array {
+        global $DB, $USER;
         $alert = $DB->get_record('local_aibridge_alerts', ['id' => $params['alertid']], '*', MUST_EXIST);
         $context = \context_course::instance((int)$alert->courseid);
         self::validate_context($context);

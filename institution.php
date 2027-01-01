@@ -100,7 +100,7 @@ echo $OUTPUT->render_from_template('local_aibridge/institution', [
     'hascourses' => !empty($courses),
     'courses' => array_map(static fn($r) => ['label' => $r['label'], 'value' => (int)$r['value']], $courses),
     'canai' => \local_aibridge\local\config::bool('aienabled') && has_capability('local/aibridge:useai', $context),
-    'mink' => \local_aibridge\local\config::int('mink'),
+    'mink' => \local_aibridge\privacy\k_anonymity::minimum(),
     'settingsurl' => has_capability('moodle/site:config', context_system::instance())
         ? (new moodle_url('/admin/settings.php', ['section' => 'local_aibridge_analytics']))->out(false) : null,
 ]);

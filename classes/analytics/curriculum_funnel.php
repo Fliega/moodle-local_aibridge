@@ -19,6 +19,7 @@ declare(strict_types=1);
 namespace local_aibridge\analytics;
 
 use local_aibridge\local\config;
+use local_aibridge\privacy\k_anonymity;
 
 /**
  * Progression through a sequence of courses, e.g. MATH-101 to PHYS-102 to MECH-201.
@@ -39,7 +40,7 @@ final class curriculum_funnel {
      * @return array[] One step per course.
      */
     public static function build(array $courseids): array {
-        $k = config::int('mink');
+        $k = k_anonymity::minimum();
         $steps = [];
         $previouspassed = null;
         foreach (array_values($courseids) as $i => $courseid) {

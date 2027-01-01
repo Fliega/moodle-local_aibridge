@@ -63,9 +63,9 @@ export const init = async(cmid) => {
             return;
         }
         form.querySelector('button[type="submit"]').disabled = true;
-        log.append(el('p', {'class': 'mb-1'}, [el('strong', {text: str.you + ': '}), question]));
+        const asked = el('p', {'class': 'mb-1'}, [el('strong', {text: str.you + ': '}), question]);
         const waiting = el('p', {'class': 'mb-1 text-body-secondary', text: str.thinking});
-        log.append(waiting);
+        log.append(asked, waiting);
         form.elements.question.value = '';
         callAi('local_aibridge_ask_tutor', {cmid, question, mode: form.elements.hint.checked ? 'hint_only' : 'socratic_tutor'})
             .then((result) => {
@@ -76,7 +76,10 @@ export const init = async(cmid) => {
                 return;
             })
             .catch((err) => {
+                // The question goes back into its field, unless the next one is already there.
+                asked.remove();
                 waiting.remove();
+                form.elements.question.value = form.elements.question.value || question;
                 showError(err);
             })
             .finally(() => {

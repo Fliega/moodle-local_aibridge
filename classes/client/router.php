@@ -117,14 +117,21 @@ final class router {
         if ($limit <= 0 || !$userid) {
             return;
         }
-        $cache = \cache::make('local_aibridge', 'ratelimit');
-        $key = $userid . '_' . intdiv(time(), HOURSECS);
-        $used = (int)$cache->get($key);
-        if ($used >= $limit) {
-            throw new \moodle_exception('errorratelimit', 'local_aibridge', '', $limit);
+        // The session is closed by now, so several requests of one person can count at the same moment.
+        $lock = \core\lock\lock_config::get_lock_factory('local_aibridge')->get_lock('rate' . $userid, 10);
+        try {
+            $cache = \cache::make('local_aibridge', 'ratelimit');
+            $key = $userid . '_' . intdiv(time(), HOURSECS);
+            $used = (int)$cache->get($key);
+            if ($used >= $limit) {
+                throw new \moodle_exception('errorratelimit', 'local_aibridge', '', $limit);
+            }
+            $cache->set($key, $used + 1);
+        } finally {
+            if ($lock) {
+                $lock->release();
+            }
         }
-        // Not atomic across web nodes; the limit protects capacity, it is not a billing meter.
-        $cache->set($key, $used + 1);
     }
 
     /**

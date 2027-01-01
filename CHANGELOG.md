@@ -1,6 +1,26 @@
 <!-- Copyright 2026 Fliega (http://fliega.com). GNU GPL v3 or later. -->
 # Changelog
 
+## 1.0.8 (2027-01-01)
+
+- The tutor and all drafts failed in courses where somebody has an ID number, or another replaced value, of digits only.
+- Groups that are only for messages counted as separate groups: tutors saw figures, alerts and forum posts of people who share nothing but such a group with them.
+- Sources from a question and answer forum contained the answers of others before the person had answered, and posts of a forum whose
+  discussions the person may not open.
+- First names of three letters ("Ann", "Max"), and Chinese, Japanese and Korean names in running text, reached the model unchanged.
+- An ended session opened the login page, and a question, a source text or a check-in message was lost. Now a message appears and the text stays.
+- A server that never answers left the tutor, the studio and the dashboard waiting for ever. A lost question to the tutor comes back into its field.
+- A check-in message that was closed by mistake is there again. The field is locked while the model writes, because the draft replaced what was
+  typed in the meantime.
+- A failed second draft in the AI studio hid the first one with the changes in it.
+- Two teachers who sent a check-in message at the same moment both reached the learner. Only the first message is sent.
+- A minimum group size of 0 or 1 showed the figures of single learners. The minimum is 2.
+- Several requests at the same moment could pass the hourly limit.
+- The operations page called every web page with status 200 a working model server, and stopped with an error at some answers.
+- Error messages could repeat an access key or a password when the server wrote it in an unusual form.
+- The dashboard showed the figures of earlier filters when their answer came last. A double click on *Replay* put events into the queue twice.
+- Draft questions with lists in place of texts became questions with the text "Array".
+
 ## 1.0.7 (2026-12-31)
 
 - Under an answer of the tutor stands the name of the model. It said "openai" for every server with this interface, also for a model of the institution.

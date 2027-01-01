@@ -143,15 +143,17 @@ final class analytics_test extends \advanced_testcase {
     public function test_nl_labels_are_plain_and_cheap(): void {
         global $DB;
         $this->resetAfterTest();
-        set_config('mink', 1, 'local_aibridge');
+        set_config('mink', 2, 'local_aibridge');
         $gen = $this->getDataGenerator();
         $plugin = $gen->get_plugin_generator('local_aibridge');
         $courseids = [];
         for ($i = 0; $i < 12; $i++) {
             $course = $gen->create_course(['shortname' => 'A & B ' . $i]);
             $courseids[] = (int)$course->id;
-            $user = $gen->create_and_enrol($course, 'student');
-            $plugin->create_metric(['courseid' => $course->id, 'userid' => $user->id, 'events' => 4]);
+            for ($j = 0; $j < 2; $j++) {
+                $user = $gen->create_and_enrol($course, 'student');
+                $plugin->create_metric(['courseid' => $course->id, 'userid' => $user->id, 'events' => 4]);
+            }
         }
         $this->setAdminUser();
         $spec = fn(int $limit) => nl_query_builder::validate(
@@ -275,13 +277,15 @@ final class analytics_test extends \advanced_testcase {
     public function test_nl_days(): void {
         $this->resetAfterTest();
         $this->setTimezone('America/New_York');
-        set_config('mink', 1, 'local_aibridge');
+        set_config('mink', 2, 'local_aibridge');
         $gen = $this->getDataGenerator();
         $course = $gen->create_course();
-        $user = $gen->create_and_enrol($course, 'student');
         $time = gmmktime(15, 0, 0, 3, 10, 2026);
-        $gen->get_plugin_generator('local_aibridge')->create_metric(['courseid' => $course->id, 'userid' => $user->id,
-            'hourstart' => $time]);
+        for ($i = 0; $i < 2; $i++) {
+            $user = $gen->create_and_enrol($course, 'student');
+            $gen->get_plugin_generator('local_aibridge')->create_metric(['courseid' => $course->id, 'userid' => $user->id,
+                'hourstart' => $time]);
+        }
         $spec = nl_query_builder::validate(['metric' => 'events', 'groupby' => 'day'])['spec'];
         $rows = nl_query_builder::run($spec, [(int)$course->id], $time + DAYSECS)['rows'];
         $this->assertSame(['10 March 2026'], array_map('trim', array_column($rows, 'label')));
