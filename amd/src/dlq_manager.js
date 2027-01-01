@@ -25,7 +25,8 @@
 import Notification from 'core/notification';
 import Pending from 'core/pending';
 import {add as addToast} from 'core/toast';
-import {call, strings, fill} from 'local_aibridge/util';
+import {call, tell} from 'local_aibridge/request';
+import {strings, fill} from 'local_aibridge/util';
 
 /**
  * Wires the DLQ table.
@@ -43,7 +44,13 @@ export const init = async() => {
             i.checked = all.checked;
         }));
     }
+    let busy = false;
     const run = (action, ids) => {
+        // A second click would put the same events into the queue once more. The page loads again after a success.
+        if (busy) {
+            return Promise.resolve();
+        }
+        busy = true;
         const pending = new Pending('local_aibridge/dlq');
         return call('local_aibridge_replay_dlq', {ids, action})
             .then(({count}) => {
@@ -51,7 +58,10 @@ export const init = async() => {
                 window.location.reload();
                 return;
             })
-            .catch(Notification.exception)
+            .catch((error) => {
+                busy = false;
+                tell(error);
+            })
             .finally(() => pending.resolve());
     };
     root.addEventListener('click', (e) => {

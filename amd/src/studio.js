@@ -64,22 +64,27 @@ export const init = async(courseid) => {
             return;
         }
         const button = request.querySelector('button[type="submit"]');
+        const hadnone = save.hidden;
+        let job = 0;
         button.disabled = true;
         save.hidden = true;
         status.replaceChildren(spinner(str.queued));
         // Only the request counts as pending: the draft itself comes from a background task.
         callAi('local_aibridge_generate_content', args)
             .then(({jobid}) => {
-                save.elements.jobid.value = jobid;
+                job = jobid;
                 return wait(jobid, (state) => status.replaceChildren(spinner(str[state] || str.running)));
             })
             .then((result) => {
+                save.elements.jobid.value = job;
                 show(args.purpose, result);
                 addToast(str.draftready);
                 return;
             })
             .catch((err) => {
                 status.replaceChildren();
+                // The draft before this one may already hold changes of the teacher.
+                save.hidden = hadnone;
                 showError(err);
             })
             .finally(() => {

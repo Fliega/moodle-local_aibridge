@@ -18,7 +18,6 @@ declare(strict_types=1);
 
 namespace local_aibridge\analytics;
 
-use local_aibridge\local\config;
 use local_aibridge\privacy\k_anonymity;
 
 /**
@@ -112,7 +111,7 @@ final class engagement {
             "courseid = ? AND status IN ('open', 'drafted')",
             [$courseid]
         );
-        $k = config::int('mink');
+        $k = k_anonymity::minimum();
         $active = (int)$row->learners;
         return [
             'enrolled' => $enrolled,
@@ -143,7 +142,7 @@ final class engagement {
                                         FROM {local_aibridge_metrics} m
                                        WHERE $where
                                     GROUP BY m.dayofweek, m.hourofday", $params);
-        $k = config::int('mink');
+        $k = k_anonymity::minimum();
         $cells = [];
         $max = 0;
         $suppressed = 0;
@@ -183,7 +182,7 @@ final class engagement {
         if (!$rows) {
             return [];
         }
-        $k = config::int('mink');
+        $k = k_anonymity::minimum();
         $modinfo = get_fast_modinfo($courseid);
         [$insql, $inparams] = $DB->get_in_or_equal(array_keys($rows), SQL_PARAMS_NAMED, 'cm');
         $usersql = '';
@@ -254,7 +253,7 @@ final class engagement {
                                     GROUP BY gi.id, gi.itemmodule, gi.iteminstance", $params);
         $out = [];
         foreach ($rows as $row) {
-            if ((int)$row->n >= config::int('mink')) {
+            if ((int)$row->n >= k_anonymity::minimum()) {
                 $out[$row->itemmodule . ':' . $row->iteminstance] = (float)$row->mean;
             }
         }

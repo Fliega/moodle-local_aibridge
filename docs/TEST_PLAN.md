@@ -43,7 +43,8 @@ A small server that accepts a connection and never answers is needed for TP-60 t
 |---|---|---|
 | Unit tests | `vendor/bin/phpunit --testsuite local_aibridge_testsuite` | no failures |
 | One test | `vendor/bin/phpunit --filter test_similar_questions local/aibridge/tests/router_test.php` | OK |
-| Browser tests | `php admin/tool/behat/cli/run.php --tags=@local_aibridge` | 9 scenarios passed |
+| JavaScript tests, in the folder of the plugin, Node.js 22.15 or later | `node --test 'tests/js/*.test.mjs'` | `fail 0` |
+| Browser tests | `php admin/tool/behat/cli/run.php --tags=@local_aibridge` | all scenarios passed |
 | Code | `moodle-plugin-ci phpcs --max-warnings 0`, also `phplint`, `phpmd`, `phpdoc`, `validate`, `savepoints`, `mustache`, `grunt` | no error, no warning |
 
 No automatic test uses a network or a model.
@@ -73,6 +74,10 @@ No automatic test uses a network or a model.
 - [ ] TP-23 A double click on *Import* creates each question once.
 - [ ] TP-24 Rubric: change a score to a text, save. The message names the criterion, your text is still there.
 - [ ] TP-25 Summary of a forum and of a text file in Latin-1 with "ä": readable.
+- [ ] TP-91 As a non-editing teacher with the right to generate content, but without *Always see Q and A posts*, use a question and
+  answer forum as source. The draft knows the questions, not the answers of others. Auto: `test_question_and_answer_forum`.
+- [ ] TP-92 Change a finished draft by hand, stop the model server and press *Generate draft* again. After the message, the changed draft is
+  still there. Auto: `studio.test.mjs`.
 - [ ] TP-26 *Repair weak distractors with AI* in the item analysis, first choice question. No proposal repeats an option; "p<0.1" and
   "p<0.05" count as different. Auto: `test_comparisons`.
 - [ ] TP-27 Import a draft with `<img src=x onerror=alert(1)>` and `<script>`. The preview of the question runs nothing.
@@ -109,6 +114,14 @@ No automatic test uses a network or a model.
 - [ ] TP-49 The draft names "Report 1" if the learner has not handed it in. It never names "Hidden report", an extended
   deadline or work the group has handed in. Auto: `test_missed_deadlines`.
 - [ ] TP-50 Send twice at the same moment from two windows: one message, the other window says the alert is closed.
+- [ ] TP-87 Create the group "Lunch table" with *Group membership visibility* on *Hidden* or without *Show group in dropdown menu for activities
+  in group mode*. Put `tutor…` and a learner of Lab 2 into it. The tutor still sees Lab 1 only, and the list of groups does not offer
+  "Lunch table". Auto: `test_message_groups_give_no_access`, `journeys.feature`.
+- [ ] TP-88 Type a message to a learner, press Escape, open the alert again: the text is there. Press *Draft with AI*: the field cannot be
+  changed until the draft is there. Auto: `dashboard.test.mjs`.
+- [ ] TP-89 Slow the network down and change the group twice, quickly. The figures belong to the group that is shown. Auto: `dashboard.test.mjs`.
+- [ ] TP-90 Set *Minimum group size* to 0 and choose a group with one active learner: "< k" instead of figures.
+  Auto: `test_no_figures_of_one_person`.
 - [ ] TP-51 Institutional analytics with a funnel `Statistics: <small course>, <large course>`: no bar is wider than the card.
 - [ ] TP-82 Have three drafts written by the smallest model in use. Each greets the student, offers help, and has no subject line, numbers or brackets.
   *Automatic for the clean-up: test_clean_message*
@@ -120,14 +133,21 @@ No automatic test uses a network or a model.
 - [ ] TP-62 The same through the AI subsystem of Moodle as backend. Auto: `test_time_limit_of_core_ai`.
 - [ ] TP-63 HTTP 503, an empty answer, and an answer that is no JSON: one message, no debugging output, nothing in the question bank.
 - [ ] TP-64 ClickHouse address that hangs: the delivery task ends after 20 seconds, the events stay and are sent later.
-- [ ] TP-65 Log out in a second tab, then *Generate draft*: the login page opens and leads back to the studio.
-  Nothing was queued.
+- [ ] TP-65 Log out in a second tab, then *Generate draft*: "You are no longer logged in" appears, and the source text is still there.
+  Log in again in the second tab and press *Generate draft* once more: the draft is queued. Auto: `journeys.feature`.
+- [ ] TP-83 The same with a question to the tutor and with a check-in message. The question comes back into its field. Log in as somebody
+  else in the second tab: nothing is sent in the name of this person. Auto: `request.test.mjs`.
+- [ ] TP-84 Switch the network off, empty the cache of the browser before that, and ask the tutor: the message appears without a connection.
+- [ ] TP-85 Start a draft, switch the network off for 20 seconds and on again. The draft still arrives. Auto: `job.test.mjs`.
+- [ ] TP-86 Set the address of the model server to a page of another web server. *CoursePulse operations* shows a warning, not "Reachable".
+  Auto: `test_health`.
 - [ ] TP-66 Turn both parts off: no menu entries, the pages say so, cron runs without errors.
 
 ## Data
 
 - [ ] TP-70 Look at what reaches the model (log of the model server): no name, e-mail address or ID number of a participant; they
-  appear as `[STUDENT_1]`.
+  appear as `[STUDENT_1]`. Also try a learner whose ID number has digits only, one named Ann, and one named 王 小明 in the sentence
+  "我觉得王小明的答案不对". Auto: `scrubber_test`.
 - [ ] TP-71 Back up the course with users, restore it, back up the copy and restore that one. Counts and alerts are the same three
   times. Auto: `backup_test`.
 - [ ] TP-72 Export and delete the data of one learner. No row with their number is left; the disclosure log keeps the call without

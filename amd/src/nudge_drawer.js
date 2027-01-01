@@ -25,10 +25,10 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import Notification from 'core/notification';
 import Pending from 'core/pending';
 import {add as addToast} from 'core/toast';
-import {el, empty, fill, num, call} from 'local_aibridge/util';
+import {call, tell} from 'local_aibridge/request';
+import {el, empty, fill, num} from 'local_aibridge/util';
 import {wait} from 'local_aibridge/job';
 import {callAi, showError} from 'local_aibridge/policy';
 
@@ -86,30 +86,37 @@ const open = (root, alert, str, opts, opener) => {
     drawer.querySelector('[data-region="drawer-facts"]').textContent = fill(str.alertfacts,
         {recent: num(alert.recent, 1), baseline: num(alert.baseline, 1)}) + ' ' + fill(str.since, alert.since);
     drawer.querySelector('[data-region="drawer-disclosure"]').textContent = alert.draft ? str.aireview : '';
-    text.value = alert.draft || '';
-    text.removeAttribute('aria-busy');
-    drawer.querySelectorAll('button').forEach((button) => {
-        button.disabled = false;
-    });
+    text.value = alert.text ?? alert.draft ?? '';
+    /**
+     * Locks the drawer during a request. Text that is typed while the model writes would be replaced by the draft.
+     *
+     * @param {boolean} on
+     */
+    const busy = (on) => {
+        alert.busy = on;
+        if (!shown()) {
+            return;
+        }
+        text.readOnly = on;
+        text.setAttribute('aria-busy', String(on));
+        drawer.querySelectorAll('button').forEach((button) => {
+            button.disabled = on && button.dataset.action !== 'close-drawer';
+        });
+    };
     drawer.querySelector('[data-action="draft"]').hidden = !opts.canai;
     drawer.hidden = false;
+    busy(!!alert.busy);
     document.body.classList.add('local-aibridge-drawer-open');
     text.focus();
 
     const close = () => {
+        // Closed by mistake: the text is there again after the next click on "Review".
+        alert.text = text.value;
         drawer.hidden = true;
         document.body.classList.remove('local-aibridge-drawer-open');
         drawer.removeEventListener('click', onclick);
         drawer.removeEventListener('keydown', onkey);
         opener.focus();
-    };
-    const busy = (on) => {
-        if (!on && !shown()) {
-            return;
-        }
-        drawer.querySelectorAll('button').forEach((b) => {
-            b.disabled = on && b.dataset.action !== 'close-drawer';
-        });
     };
     const onkey = (e) => {
         if (e.key === 'Escape') {
@@ -126,12 +133,12 @@ const open = (root, alert, str, opts, opener) => {
             close();
         } else if (action === 'draft') {
             busy(true);
-            text.setAttribute('aria-busy', 'true');
             callAi('local_aibridge_draft_nudge', {alertid: alert.id})
                 // Only the request counts as pending: the draft itself comes from a background task.
                 .then(({jobid}) => wait(jobid))
                 .then((result) => {
                     alert.draft = result.message || '';
+                    alert.text = alert.draft;
                     if (!shown()) {
                         addToast(str.draftready);
                         return;
@@ -142,12 +149,7 @@ const open = (root, alert, str, opts, opener) => {
                     return;
                 })
                 .catch(showError)
-                .finally(() => {
-                    busy(false);
-                    if (shown()) {
-                        text.removeAttribute('aria-busy');
-                    }
-                });
+                .finally(() => busy(false));
         } else if (action === 'send' || action === 'dismiss') {
             if (action === 'send' && text.value.trim() === '') {
                 text.focus();
@@ -164,7 +166,7 @@ const open = (root, alert, str, opts, opener) => {
                     opts.onchange();
                     return;
                 })
-                .catch(Notification.exception)
+                .catch(tell)
                 .finally(() => {
                     busy(false);
                     pending.resolve();

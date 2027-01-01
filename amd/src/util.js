@@ -26,8 +26,8 @@
 
 /* eslint-disable no-nested-ternary */
 
-import Ajax from 'core/ajax';
 import {getStrings} from 'core/str';
+import {prepare} from 'local_aibridge/request';
 
 /**
  * Creates an element.
@@ -77,22 +77,16 @@ export const svg = (tag, attrs = {}) => {
 };
 
 /**
- * Calls one web service function.
- *
- * @param {string} methodname
- * @param {Object} args
- * @returns {Promise<Object>}
- */
-export const call = (methodname, args) => Promise.resolve(Ajax.call([{methodname, args}])[0]);
-
-/**
- * Loads plugin strings into an object keyed by id.
+ * Loads plugin strings into an object keyed by id, and the messages for lost requests.
  *
  * @param {string[]} keys
  * @returns {Promise<Object>}
  */
 export const strings = async(keys) => {
-    const values = await getStrings(keys.map((key) => ({key, component: 'local_aibridge'})));
+    const [values] = await Promise.all([
+        getStrings(keys.map((key) => ({key, component: 'local_aibridge'}))),
+        prepare(),
+    ]);
     const out = {};
     keys.forEach((key, i) => {
         out[key] = values[i];

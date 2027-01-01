@@ -126,7 +126,7 @@ final class dashboard {
         $row = $DB->get_record_sql("SELECT COUNT(DISTINCT m.userid) AS active, SUM(m.events) AS events, SUM(m.writes) AS writes
                                       FROM {local_aibridge_metrics} m WHERE $where", $params);
         $learners = count($filters['userids'] ?? engagement::learners($courseid));
-        $k = \local_aibridge\local\config::int('mink');
+        $k = \local_aibridge\privacy\k_anonymity::minimum();
         $active = (int)($row->active ?? 0);
         $toofew = $active > 0 && $active < $k;
         [$groupsql, $groupparams] = group_access::member_sql($groups, 'userid');
@@ -187,7 +187,7 @@ final class dashboard {
      */
     private static function quiz_stats(int $quizid, ?array $userids): array {
         $stats = psychometrics::quiz($quizid, $userids);
-        if ($stats['attempts'] < \local_aibridge\local\config::int('mink')) {
+        if ($stats['attempts'] < \local_aibridge\privacy\k_anonymity::minimum()) {
             return ['attempts' => $stats['attempts'], 'toofew' => true, 'items' => []];
         }
         foreach ($stats['items'] as &$item) {

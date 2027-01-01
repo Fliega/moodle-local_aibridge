@@ -163,3 +163,14 @@ body.local-aibridge-drawer-open {
         transition: width .3s ease;
     }
 }
+
+/* Message about a lost request, above the drawer and the panel of the tutor. */
+.local-aibridge-notice {
+    position: fixed;
+    top: 4.5rem;
+    left: 1rem;
+    right: 1rem;
+    max-width: 36rem;
+    margin: 0 auto;
+    z-index: 1100;
+}

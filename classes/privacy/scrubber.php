@@ -37,6 +37,9 @@ class scrubber {
     /** @var int Names per regular expression, to stay far below PCRE limits on large courses. */
     private const NAMES_PER_PATTERN = 400;
 
+    /** @var string Letters of names that are written without spaces, in Chinese, Japanese and Korean. */
+    private const EAST_ASIAN = '/[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]/u';
+
     /** @var array<string, string> Lower-cased value => token. */
     private array $tokens = [];
 
@@ -126,9 +129,14 @@ class scrubber {
     private function add_person(\stdClass $user, string $kind): void {
         $first = trim((string)($user->firstname ?? ''));
         $last = trim((string)($user->lastname ?? ''));
-        foreach (array_filter([trim($first . ' ' . $last), trim($last . ', ' . $first), $last, $first]) as $index => $name) {
-            // Single first names under three letters ("Al", "Jo") would hit ordinary words too often.
-            if (\core_text::strlen($name) < 3 || ($index === 3 && \core_text::strlen($name) < 4)) {
+        $variants = [trim($first . ' ' . $last), trim($last . ', ' . $first), $last, $first];
+        if (preg_match(self::EAST_ASIAN, $first . $last)) {
+            // Written without a space, surname first.
+            $variants[] = $last . $first;
+        }
+        foreach (array_filter($variants) as $name) {
+            // Names under three letters ("Al", "Jo") would hit ordinary words too often.
+            if (\core_text::strlen($name) < (preg_match(self::EAST_ASIAN, $name) ? 2 : 3)) {
                 continue;
             }
             $this->names[\core_text::strtolower($name)] ??= $kind;
@@ -166,11 +174,17 @@ class scrubber {
      * Compiles name patterns, longest first so "Lena Müller" wins over "Lena".
      */
     private function compile(): void {
-        $names = array_keys($this->names);
+        // PHP turns keys of digits, such as an ID number, into integers.
+        $names = array_map('strval', array_keys($this->names));
         usort($names, static fn($a, $b) => \core_text::strlen($b) <=> \core_text::strlen($a));
-        foreach (array_chunk($names, self::NAMES_PER_PATTERN) as $chunk) {
+        $joined = array_filter($names, static fn($name) => preg_match(self::EAST_ASIAN, $name));
+        foreach (array_chunk(array_diff($names, $joined), self::NAMES_PER_PATTERN) as $chunk) {
             $this->namepatterns[] = '/(?<![\p{L}\p{N}])(' . implode('|', array_map(static fn($n) => preg_quote($n, '/'), $chunk)) .
                 ')(?![\p{L}\p{N}])/iu';
+        }
+        // These scripts have no spaces between words, so a name may stand next to other characters.
+        foreach (array_chunk($joined, self::NAMES_PER_PATTERN) as $chunk) {
+            $this->namepatterns[] = '/(' . implode('|', array_map(static fn($n) => preg_quote($n, '/'), $chunk)) . ')/iu';
         }
     }
 
@@ -223,6 +237,10 @@ class scrubber {
         foreach ($this->namepatterns as $pattern) {
             $text = preg_replace_callback($pattern, function ($m) {
                 $lower = \core_text::strtolower($m[1]);
+                if ($lower === $m[1] && preg_match('/^[a-z]{3}$/', $lower) && ($this->names[$lower] ?? '') !== 'ID') {
+                    // In lower case, "max" and "tom" are ordinary words.
+                    return $m[0];
+                }
                 $kind = $this->names[$lower] ?? 'PERSON';
                 $canonical = $this->aliases[$lower] ?? $lower;
                 return $this->token($kind, $canonical, $this->verbatim ? $m[1]

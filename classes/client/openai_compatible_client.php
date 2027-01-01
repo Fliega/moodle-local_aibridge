@@ -98,7 +98,7 @@ class openai_compatible_client implements client_interface {
         return new response(
             $text,
             $this->name(),
-            (string)($data['model'] ?? $model),
+            is_string($data['model'] ?? null) ? $data['model'] : $model,
             (int)($data['usage']['prompt_tokens'] ?? 0),
             (int)($data['usage']['completion_tokens'] ?? 0),
             (int)round((microtime(true) - $start) * 1000)
@@ -123,7 +123,7 @@ class openai_compatible_client implements client_interface {
             self::EMBED_TIMEOUT
         );
         $vectors = [];
-        foreach ($data['data'] ?? [] as $row) {
+        foreach (is_array($data['data'] ?? null) ? $data['data'] : [] as $row) {
             $vectors[(int)($row['index'] ?? count($vectors))] = array_map('floatval', $row['embedding'] ?? []);
         }
         ksort($vectors);
@@ -138,11 +138,17 @@ class openai_compatible_client implements client_interface {
     public function health(): array {
         try {
             $answer = http::send('GET', $this->base . '/v1/models', $this->headers(), null, 10);
+            if ($answer['status'] !== 200) {
+                return ['ok' => false, 'message' => 'HTTP ' . $answer['status']];
+            }
             $data = json_decode($answer['body'], true);
-            $ids = array_column($data['data'] ?? [], 'id');
-            return ['ok' => $answer['status'] === 200, 'message' => $answer['status'] === 200
-                ? get_string('health_models', 'local_aibridge', implode(', ', array_slice($ids, 0, 8)) ?: '-')
-                : 'HTTP ' . $answer['status']];
+            // The page of a proxy or of another program also comes with status 200. A server without a model sends null.
+            if (!is_array($data) || !array_key_exists('data', $data) || !is_array($data['data'] ?? [])) {
+                return ['ok' => false, 'message' => get_string('errorhttp', 'local_aibridge', 'invalid JSON')];
+            }
+            $ids = array_filter(array_column($data['data'] ?? [], 'id'), 'is_string');
+            return ['ok' => true, 'message' =>
+                get_string('health_models', 'local_aibridge', implode(', ', array_slice($ids, 0, 8)) ?: '-')];
         } catch (\moodle_exception $e) {
             return ['ok' => false, 'message' => $e->getMessage()];
         }

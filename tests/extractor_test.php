@@ -116,4 +116,64 @@ final class extractor_test extends \advanced_testcase {
         $this->assertSame('', $this->text_for($student, $lesson));
         $this->assertStringContainsString('First part', $this->text_for($teacher, $lesson));
     }
+
+    /**
+     * Separate groups of a forum: a group for messages does not open the discussions of its members.
+     */
+    public function test_forum_groups(): void {
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator();
+        $course = $gen->create_course();
+        $forum = $gen->create_module('forum', ['course' => $course->id, 'intro' => 'Talk here', 'groupmode' => SEPARATEGROUPS]);
+        $zoe = $gen->create_and_enrol($course, 'student');
+        $jan = $gen->create_and_enrol($course, 'student');
+        $own = $gen->create_group(['courseid' => $course->id, 'name' => 'Lab 1']);
+        $lunch = $gen->create_group(['courseid' => $course->id, 'name' => 'Lunch table', 'participation' => 0]);
+        $gen->create_group_member(['groupid' => $own->id, 'userid' => $zoe->id]);
+        $gen->create_group_member(['groupid' => $lunch->id, 'userid' => $zoe->id]);
+        foreach (['Lab report' => $own->id, 'Lunch plans' => $lunch->id, 'Welcome to all' => -1] as $name => $groupid) {
+            $gen->get_plugin_generator('mod_forum')->create_discussion(['course' => $course->id, 'forum' => $forum->id,
+                'userid' => $jan->id, 'groupid' => $groupid, 'name' => $name]);
+        }
+        $text = $this->text_for($zoe, $forum);
+        $this->assertStringContainsString('Lab report', $text);
+        $this->assertStringContainsString('Welcome to all', $text);
+        $this->assertStringNotContainsString('Lunch plans', $text);
+    }
+
+    /**
+     * Answers of a question and answer forum reach the model only for people who may read them.
+     */
+    public function test_question_and_answer_forum(): void {
+        global $CFG, $DB;
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator();
+        $course = $gen->create_course();
+        $forum = $gen->create_module('forum', ['course' => $course->id, 'intro' => 'Answer first', 'type' => 'qanda']);
+        $teacher = $gen->create_and_enrol($course, 'editingteacher');
+        $jan = $gen->create_and_enrol($course, 'student');
+        $zoe = $gen->create_and_enrol($course, 'student');
+        $fgen = $gen->get_plugin_generator('mod_forum');
+        $discussion = $fgen->create_discussion(['course' => $course->id, 'forum' => $forum->id, 'userid' => $teacher->id,
+            'message' => 'Which is larger?']);
+        $post = ['discussion' => $discussion->id, 'parent' => $discussion->firstpost];
+        $fgen->create_post($post + ['userid' => $jan->id, 'message' => 'The mean is larger']);
+
+        $text = $this->text_for($zoe, $forum);
+        $this->assertStringContainsString('Which is larger?', $text);
+        $this->assertStringNotContainsString('The mean is larger', $text);
+        $this->assertStringContainsString('The mean is larger', $this->text_for($teacher, $forum));
+
+        $own = $fgen->create_post($post + ['userid' => $zoe->id, 'message' => 'I say the median']);
+        $text = $this->text_for($zoe, $forum);
+        $this->assertStringContainsString('I say the median', $text);
+        $this->assertStringNotContainsString('The mean is larger', $text);
+        // The answer can no longer be changed.
+        $DB->set_field('forum_posts', 'created', time() - $CFG->maxeditingtime - 1, ['id' => $own->id]);
+        $this->assertStringContainsString('The mean is larger', $this->text_for($zoe, $forum));
+
+        $roleid = $DB->get_field('role', 'id', ['shortname' => 'student']);
+        assign_capability('mod/forum:viewdiscussion', CAP_PROHIBIT, $roleid, \context_module::instance($forum->cmid)->id, true);
+        $this->assertSame('Answer first', $this->text_for($zoe, $forum));
+    }
 }

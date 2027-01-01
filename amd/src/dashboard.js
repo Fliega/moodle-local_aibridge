@@ -23,9 +23,9 @@
  */
 
 
-import Notification from 'core/notification';
 import Pending from 'core/pending';
-import {el, empty, fill, percent, num, call, strings} from 'local_aibridge/util';
+import {call, tell} from 'local_aibridge/request';
+import {el, empty, fill, percent, num, strings} from 'local_aibridge/util';
 import * as Heatmap from 'local_aibridge/heatmap';
 import * as Friction from 'local_aibridge/friction';
 import * as Psychometrics from 'local_aibridge/psychometrics';
@@ -62,15 +62,23 @@ export const init = async(opts) => {
     });
     const region = (name) => root.querySelector(`[data-region="${name}"]`);
 
-    const load = (widget, extra = {}) => call('local_aibridge_query_analytics', Object.assign(filters(), {widget}, extra))
-        .then((result) => JSON.parse(result.data));
+    // A slow answer to earlier filters must not replace the figures of the current ones.
+    const latest = {};
+    const load = (widget, extra, render) => {
+        const turn = latest[widget] = (latest[widget] ?? 0) + 1;
+        return call('local_aibridge_query_analytics', Object.assign(filters(), {widget}, extra)).then((result) => {
+            if (turn === latest[widget]) {
+                render(JSON.parse(result.data));
+            }
+            return;
+        });
+    };
 
-    const psychometrics = () => load('psychometrics', {quizid: state.quizid}).then((data) => {
+    const psychometrics = () => load('psychometrics', {quizid: state.quizid}, (data) => {
         Psychometrics.render(region('psychometrics'), region('quizselect'), data, str, {
             courseid: opts.courseid, cangenerate: opts.cangenerate,
             onquiz: showQuiz,
         });
-        return;
     });
     /**
      * Show the statistics of another quiz.
@@ -79,23 +87,22 @@ export const init = async(opts) => {
      */
     function showQuiz(quizid) {
         state.quizid = quizid;
-        psychometrics().catch(Notification.exception);
+        psychometrics().catch(tell);
     }
-    const alerts = () => opts.cansend ? load('alerts').then((data) => {
+    const alerts = () => opts.cansend ? load('alerts', {}, (data) => {
         Nudges.render(root, data, str, {canai: opts.canai, onchange: refresh});
-        return;
     }) : Promise.resolve();
 
     const refresh = () => {
         const pending = new Pending('local_aibridge/dashboard');
         return Promise.all([
-            load('summary').then((data) => summary(region('summary'), data, str)),
-            load('heatmap').then((data) => Heatmap.render(region('heatmap'), data, str)),
-            load('friction').then((data) => Friction.render(region('friction'), data, str)),
-            load('attribution').then((data) => attribution(region('attribution'), data, str)),
+            load('summary', {}, (data) => summary(region('summary'), data, str)),
+            load('heatmap', {}, (data) => Heatmap.render(region('heatmap'), data, str)),
+            load('friction', {}, (data) => Friction.render(region('friction'), data, str)),
+            load('attribution', {}, (data) => attribution(region('attribution'), data, str)),
             psychometrics(),
             alerts(),
-        ]).catch(Notification.exception).finally(() => pending.resolve());
+        ]).catch(tell).finally(() => pending.resolve());
     };
 
     form.addEventListener('change', refresh);
