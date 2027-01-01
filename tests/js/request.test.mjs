@@ -95,6 +95,23 @@ test('after a new login in another tab, the request is sent once more with the n
     assert.deepEqual(server.named(SERVICE).map(({args}) => args.question), ['n<30', 'n<30']);
 });
 
+test('two requests that fail at the same moment after a new login both go through with the new key', async() => {
+    const {call} = await start();
+    const config = stubsOfMoodle('core/config');
+    const old = config.sesskey;
+    server.answers({
+        [SERVICE]: () => {
+            if (config.sesskey === old) {
+                throw refusal('invalidsesskey');
+            }
+            return {done: true};
+        },
+        'page.php': 'M.cfg = {"sesskey":"fresh","userId":3}',
+    });
+    const ask = () => call(SERVICE, {});
+    assert.deepEqual(await Promise.all([ask(), ask()]), [{done: true}, {done: true}]);
+});
+
 test('nothing is sent in the name of the next person at the same computer', async() => {
     const {call} = await start();
     server.answers({
